@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -22,6 +23,8 @@ class _HomeScreenState extends State<HomeScreen> {
   late final PageController _pageController;
   late final DateTime _epoch; // the date that corresponds to page _initialPage
   bool _suppressPageChange = false;
+  int _currentPage = _initialPage; // tracks displayed page immediately
+  Timer? _debounce;
 
   @override
   void initState() {
@@ -36,6 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _pageController.dispose();
     super.dispose();
   }
@@ -50,13 +54,23 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onPageChanged(int page) {
     if (_suppressPageChange) return;
-    context.read<MealProvider>().setSelectedDate(_dateForPage(page));
+    // Update displayed date immediately so the label and arrows feel instant.
+    setState(() => _currentPage = page);
+    // Debounce the actual DB load until the swipe animation settles.
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        context.read<MealProvider>().setSelectedDate(_dateForPage(page));
+      }
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<MealProvider>();
-    final selectedDate = provider.selectedDate;
+    // Use locally-tracked page for immediate date display during swipe;
+    // provider.selectedDate lags behind (debounced) to avoid mid-swipe reloads.
+    final selectedDate = _dateForPage(_currentPage);
     final dateLabel = DateFormat('EEE, MMM d').format(selectedDate);
     final isToday = _isToday(selectedDate);
 
@@ -237,8 +251,11 @@ class _HomeScreenState extends State<HomeScreen> {
       lastDate: DateTime.now(),
     );
     if (picked != null && context.mounted) {
+      _debounce?.cancel();
       _suppressPageChange = true;
-      _pageController.jumpToPage(_pageForDate(picked));
+      final targetPage = _pageForDate(picked);
+      _pageController.jumpToPage(targetPage);
+      setState(() => _currentPage = targetPage);
       _suppressPageChange = false;
       await provider.setSelectedDate(picked);
     }

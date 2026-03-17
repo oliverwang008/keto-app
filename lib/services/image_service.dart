@@ -32,7 +32,15 @@ class ImageService {
     if (cropped == null) return null;
 
     // Step 3 – compress & save
-    return _compressAndSave(cropped.path);
+    final result = await _compressAndSave(cropped.path);
+
+    // Delete the cropped temp file — it sits at full size until removed.
+    try {
+      final tmp = File(cropped.path);
+      if (await tmp.exists()) await tmp.delete();
+    } catch (_) {}
+
+    return result;
   }
 
   // ---------------------------------------------------------------------------

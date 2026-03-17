@@ -1,13 +1,16 @@
 import 'package:flutter/foundation.dart';
 import '../models/meal.dart';
+import '../models/user_profile.dart';
 import '../services/database_service.dart';
 import '../services/api_service.dart';
 import '../services/image_service.dart';
+import '../services/user_profile_service.dart';
 
 class MealProvider extends ChangeNotifier {
   final _db = DatabaseService();
   final _api = ApiService();
   final _imageService = ImageService();
+  final _profileService = UserProfileService();
 
   // ---------------------------------------------------------------------------
   // State
@@ -16,6 +19,8 @@ class MealProvider extends ChangeNotifier {
   List<Meal> _meals = [];
   bool _isLoading = false;
   DateTime _selectedDate = DateTime.now();
+  NutritionTargets _dailyTargets = NutritionTargets.defaultTargets;
+  String _userName = '';
 
   // ---------------------------------------------------------------------------
   // Getters
@@ -24,6 +29,30 @@ class MealProvider extends ChangeNotifier {
   List<Meal> get meals => List.unmodifiable(_meals);
   bool get isLoading => _isLoading;
   DateTime get selectedDate => _selectedDate;
+  NutritionTargets get dailyTargets => _dailyTargets;
+  String get userName => _userName;
+
+  MealProvider() {
+    _loadProfileData();
+  }
+
+  Future<void> _loadProfileData() async {
+    final profile = await _profileService.loadProfile();
+    if (profile != null) {
+      _dailyTargets = profile.targets;
+      _userName = profile.name;
+      notifyListeners();
+    }
+  }
+
+  Future<void> refreshTargets() async {
+    final profile = await _profileService.loadProfile();
+    if (profile != null) {
+      _dailyTargets = profile.targets;
+      _userName = profile.name;
+      notifyListeners();
+    }
+  }
 
   Nutrition get dailyTotals {
     var total = const Nutrition(

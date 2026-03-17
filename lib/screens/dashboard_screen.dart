@@ -4,16 +4,10 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/meal.dart';
+import '../models/user_profile.dart';
 import '../providers/meal_provider.dart';
 import '../widgets/macro_progress_bar.dart';
 import 'meal_detail_screen.dart';
-
-// Daily keto targets
-const _targetCalories = 2000.0;
-const _targetProtein = 150.0;
-const _targetCarbs = 50.0; // low for keto
-const _targetFat = 150.0;
-const _targetFiber = 25.0;
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -29,18 +23,19 @@ class DashboardScreen extends StatelessWidget {
         }
 
         final totals = provider.dailyTotals;
+        final targets = provider.dailyTargets;
         final meals = provider.meals;
 
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 72),
           children: [
             // ── Calorie ring ─────────────────────────────────────────────────
-            _CalorieRingCard(totals: totals),
+            _CalorieRingCard(totals: totals, targets: targets),
 
             const SizedBox(height: 16),
 
             // ── Macro progress bars ──────────────────────────────────────────
-            _MacroCard(totals: totals),
+            _MacroCard(totals: totals, targets: targets),
 
             const SizedBox(height: 16),
 
@@ -72,18 +67,19 @@ class DashboardScreen extends StatelessWidget {
 
 class _CalorieRingCard extends StatelessWidget {
   final Nutrition totals;
-  const _CalorieRingCard({required this.totals});
+  final NutritionTargets targets;
+  const _CalorieRingCard({required this.totals, required this.targets});
 
   @override
   Widget build(BuildContext context) {
     final progress =
-        (totals.calories / _targetCalories).clamp(0.0, 1.0);
-    final remaining = (_targetCalories - totals.calories).clamp(0.0, double.infinity);
-    final isOver = totals.calories > _targetCalories;
+        (totals.calories / targets.calories).clamp(0.0, 1.0);
+    final remaining = (targets.calories - totals.calories).clamp(0.0, double.infinity);
+    final isOver = totals.calories > targets.calories;
 
     // For the pie chart we always show two sections: consumed vs remaining.
     final consumed = math.max(totals.calories, 0.0);
-    final ring = math.max(_targetCalories - consumed, 0.0);
+    final ring = math.max(targets.calories - consumed, 0.0);
 
     return Card(
       color: Colors.white,
@@ -159,7 +155,7 @@ class _CalorieRingCard extends StatelessWidget {
               children: [
                 _CalorieStat(
                     label: 'Goal',
-                    value: '${_targetCalories.round()} kcal',
+                    value: '${targets.calories.round()} kcal',
                     color: const Color(0xFF888888)),
                 _CalorieStat(
                     label: isOver ? 'Over' : 'Remaining',
@@ -208,7 +204,8 @@ class _CalorieStat extends StatelessWidget {
 
 class _MacroCard extends StatelessWidget {
   final Nutrition totals;
-  const _MacroCard({required this.totals});
+  final NutritionTargets targets;
+  const _MacroCard({required this.totals, required this.targets});
 
   @override
   Widget build(BuildContext context) {
@@ -231,28 +228,28 @@ class _MacroCard extends StatelessWidget {
             MacroProgressBar(
               label: 'Protein',
               value: totals.protein,
-              target: _targetProtein,
+              target: targets.protein,
               color: const Color(0xFF2196F3),
               icon: Icons.fitness_center,
             ),
             MacroProgressBar(
               label: 'Carbs',
               value: totals.carbs,
-              target: _targetCarbs,
+              target: targets.carbs,
               color: const Color(0xFFFF9800),
               icon: Icons.grain,
             ),
             MacroProgressBar(
               label: 'Fat',
               value: totals.fat,
-              target: _targetFat,
+              target: targets.fat,
               color: const Color(0xFFE91E63),
               icon: Icons.opacity,
             ),
             MacroProgressBar(
               label: 'Fiber',
               value: totals.fiber,
-              target: _targetFiber,
+              target: targets.fiber,
               color: const Color(0xFF9C27B0),
               icon: Icons.eco,
             ),
