@@ -3,6 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/meal.dart';
 
+/// Greyscale matrix — desaturates any full-colour image to grey/white tones.
+const _kGreyscaleMatrix = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0,      0,      0,      1, 0,
+];
+
 class MealGridItem extends StatelessWidget {
   final Meal meal;
   final VoidCallback onTap;
@@ -27,21 +35,17 @@ class MealGridItem extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Meal photo
-            Image.file(
-              File(meal.imagePath),
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(
-                color: const Color(0xFF2C2C2C),
-                child: const Icon(
-                  Icons.broken_image_outlined,
-                  color: Colors.white38,
-                  size: 36,
-                ),
-              ),
-            ),
+            // ── Meal photo or greyscale placeholder ───────────────────
+            if (meal.imagePath != null)
+              Image.file(
+                File(meal.imagePath!),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => _NoPhotoPlaceholder(),
+              )
+            else
+              _NoPhotoPlaceholder(),
 
-            // Gradient overlay at the bottom
+            // ── Gradient overlay at the bottom ─────────────────────────
             Positioned(
               left: 0,
               right: 0,
@@ -58,7 +62,7 @@ class MealGridItem extends StatelessWidget {
               ),
             ),
 
-            // Time label
+            // ── Time label ─────────────────────────────────────────────
             Positioned(
               bottom: 4,
               left: 6,
@@ -70,10 +74,7 @@ class MealGridItem extends StatelessWidget {
                   fontSize: 11,
                   fontWeight: FontWeight.w600,
                   shadows: [
-                    Shadow(
-                      color: Colors.black54,
-                      blurRadius: 4,
-                    ),
+                    Shadow(color: Colors.black54, blurRadius: 4),
                   ],
                 ),
                 maxLines: 1,
@@ -81,7 +82,7 @@ class MealGridItem extends StatelessWidget {
               ),
             ),
 
-            // Calorie badge (top-right), shown only if nutrition is available
+            // ── Calorie badge (top-right) ───────────────────────────────
             if (meal.nutrition != null)
               Positioned(
                 top: 6,
@@ -105,6 +106,19 @@ class MealGridItem extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _NoPhotoPlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(_kGreyscaleMatrix),
+      child: Image.asset(
+        'assets/keto-logo.png',
+        fit: BoxFit.cover,
       ),
     );
   }

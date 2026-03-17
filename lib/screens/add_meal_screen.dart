@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +24,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
   final _formKey = GlobalKey<FormState>();
   final _descriptionController = TextEditingController();
 
-  String? _imagePath;
+  String? _imageRelPath; // relative path stored in DB
+  String? _imageAbsPath; // absolute path used for display and API
   late DateTime _mealTime;
 
   @override
@@ -34,7 +36,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
     _mealTime = DateTime(d.year, d.month, d.day, now.hour, now.minute);
   }
   bool _isSaving = false;
-  bool _isDescribing = false; // AI describing the photo
+  bool _isDescribing = false;
 
   @override
   void dispose() {
@@ -62,7 +64,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
             children: [
               // ── Image picker ─────────────────────────────────────────────
               _ImagePickerArea(
-                imagePath: _imagePath,
+                imagePath: _imageAbsPath,
                 isDescribing: _isDescribing,
                 onPickCamera: () => _pickImage(ImageSource.camera),
                 onPickGallery: () => _pickImage(ImageSource.gallery),
@@ -85,7 +87,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 children: [
                   const _SectionLabel(label: 'Description'),
                   const Spacer(),
-                  if (_imagePath != null)
+                  if (_imageAbsPath != null)
                     GestureDetector(
                       onTap: _isDescribing ? null : _describePhoto,
                       child: Container(
@@ -111,9 +113,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                                     color: Color(0xFF4CAF50), size: 13),
                             const SizedBox(width: 5),
                             Text(
-                              _isDescribing
-                                  ? 'Analysing…'
-                                  : 'AI Describe',
+                              _isDescribing ? 'Analysing…' : 'AI Describe',
                               style: const TextStyle(
                                 color: Color(0xFF4CAF50),
                                 fontSize: 12,
@@ -174,10 +174,11 @@ class _AddMealScreenState extends State<AddMealScreen> {
                 },
               ),
 
+
               const SizedBox(height: 10),
 
               Text(
-                'AI will analyse your photo — you can edit the description before saving.',
+                'Description is required. Add a photo to let AI auto-fill it for you.',
                 style: TextStyle(
                   color: Colors.grey[500],
                   fontSize: 12,
@@ -226,13 +227,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   Future<void> _pickImage(ImageSource source) async {
     try {
-      final path = await _imageService.pickCropAndSave(context, source);
-      if (path != null && mounted) {
+      final relPath = await _imageService.pickCropAndSave(context, source);
+      if (relPath != null && mounted) {
+        final absPath = await _imageService.absolutePath(relPath);
         setState(() {
-          _imagePath = path;
+          _imageRelPath = relPath;
+          _imageAbsPath = absPath;
           _descriptionController.clear();
         });
-        // Auto-describe after picking
         await _describePhoto();
       }
     } catch (e) {
@@ -245,39 +247,133 @@ class _AddMealScreenState extends State<AddMealScreen> {
   }
 
   Future<void> _describePhoto() async {
-    if (_imagePath == null) return;
+    if (_imageAbsPath == null) return;
     setState(() => _isDescribing = true);
     try {
-      final description = await _apiService.describeImage(_imagePath!);
+      final description = await _apiService.describeImage(_imageAbsPath!);
       if (mounted) {
         _descriptionController.text = description;
       }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not describe photo: $e')),
-        );
-      }
+    } on TimeoutException catch (_) {
+      if (mounted) _showAiUnavailableDialog();
+    } catch (_) {
+      if (mounted) _showAiUnavailableDialog();
     } finally {
       if (mounted) setState(() => _isDescribing = false);
     }
   }
 
+  void _showAiUnavailableDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Service Temporarily Unavailable',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+          ),
+        ),
+        content: const Text(
+          'AI description is temporarily unavailable. Please try again later or write the description manually.',
+          style: TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.4),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CAF50),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
-    if (_imagePath == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text('Please select a meal photo first.')),
+
+    if (_imageRelPath == null) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: Colors.white,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'No Photo Added',
+            style: TextStyle(
+              color: Color(0xFF1A1A1A),
+              fontWeight: FontWeight.bold,
+              fontSize: 17,
+            ),
+          ),
+          content: const Text(
+            'You haven\'t added a photo for this meal. Continue saving without a photo?',
+            style: TextStyle(
+              color: Color(0xFF666666),
+              fontSize: 14,
+              height: 1.4,
+            ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF555555),
+                      side: const BorderSide(color: Color(0xFFDDDDDD)),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Add Photo',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    child: const Text('Continue',
+                        style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       );
-      return;
+      if (confirmed != true) return;
     }
 
     setState(() => _isSaving = true);
 
     try {
       final meal = Meal(
-        imagePath: _imagePath!,
+        imagePath: _imageRelPath, // null if no photo — that's fine
         mealTime: _mealTime,
         description: _descriptionController.text.trim(),
       );
@@ -427,6 +523,23 @@ class _ImagePickerArea extends StatelessWidget {
                       color: Color(0xFF555555),
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEEEEEE),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'Optional',
+                      style: TextStyle(
+                        color: Color(0xFF888888),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 6),

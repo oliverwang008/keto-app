@@ -16,7 +16,7 @@ class KetoDiaryApp extends StatelessWidget {
     return ChangeNotifierProvider(
       create: (_) => MealProvider(),
       child: MaterialApp(
-        title: 'Keto Diary',
+        title: 'KetoDiary',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.light,
         theme: _buildLightTheme(),

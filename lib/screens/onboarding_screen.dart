@@ -14,36 +14,22 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   static const _pages = [
     _PageData(
-      gradientColors: [Color(0xFF1B5E20), Color(0xFF2E7D32), Color(0xFF43A047)],
-      emoji: '🥑',
-      floatingEmojis: ['🥦', '🫐', '🥜'],
+      imagePath: 'assets/images/onboarding_1.png',
       title: 'Your Keto\nJourney Starts Here',
       subtitle:
           'Track meals, decode nutrition, and reach your health goals — powered by AI.',
     ),
     _PageData(
-      gradientColors: [Color(0xFF3E2723), Color(0xFF5D4037), Color(0xFF8D6E63)],
-      emoji: '📸',
-      floatingEmojis: ['🍳', '🥩', '🧀'],
-      title: 'Snap & Log\nin Seconds',
-      subtitle:
-          'Photograph your meal and let our AI instantly identify every ingredient and macro.',
-    ),
-    _PageData(
-      gradientColors: [Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1E88E5)],
-      emoji: '✨',
-      floatingEmojis: ['📊', '💡', '🔬'],
+      imagePath: 'assets/images/onboarding_2.png',
       title: 'AI-Powered\nNutrition Insights',
       subtitle:
           'Get precise calorie and macro breakdowns without any manual searching or guessing.',
     ),
     _PageData(
-      gradientColors: [Color(0xFF4A148C), Color(0xFF6A1B9A), Color(0xFF8E24AA)],
-      emoji: '🎯',
-      floatingEmojis: ['💪', '⚖️', '🏃'],
-      title: 'Personalized\nJust for You',
+      imagePath: 'assets/images/onboarding_3.png',
+      title: 'Snap & Log\nin Seconds',
       subtitle:
-          'Tell us about yourself and your goals. We\'ll calculate the perfect daily targets for your body.',
+          'Photograph your meal and let our AI instantly identify every ingredient and macro.',
       isLast: true,
     ),
   ];
@@ -99,7 +85,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 child: Text(
                   'Skip',
                   style: TextStyle(
-                    color: Colors.white.withOpacity(0.8),
+                    color: Colors.white.withOpacity(0.9),
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -130,17 +116,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _PageData {
-  final List<Color> gradientColors;
-  final String emoji;
-  final List<String> floatingEmojis;
+  final String imagePath;
   final String title;
   final String subtitle;
   final bool isLast;
 
   const _PageData({
-    required this.gradientColors,
-    required this.emoji,
-    required this.floatingEmojis,
+    required this.imagePath,
     required this.title,
     required this.subtitle,
     this.isLast = false,
@@ -151,181 +133,58 @@ class _PageData {
 // Single onboarding page
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _OnboardingPage extends StatefulWidget {
+class _OnboardingPage extends StatelessWidget {
   final _PageData data;
   const _OnboardingPage({required this.data});
 
   @override
-  State<_OnboardingPage> createState() => _OnboardingPageState();
-}
-
-class _OnboardingPageState extends State<_OnboardingPage>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  late final Animation<double> _float;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(vsync: this, duration: const Duration(seconds: 3))
-      ..repeat(reverse: true);
-
-    _float = Tween<double>(begin: -8.0, end: 8.0).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final data = widget.data;
 
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: data.gradientColors,
-          stops: const [0.0, 0.5, 1.0],
+    return Column(
+      children: [
+        // ── Photo (top 58%) ───────────────────────────────────────────────
+        SizedBox(
+          height: size.height * 0.58,
+          width: double.infinity,
+          child: Image.asset(
+            data.imagePath,
+            fit: BoxFit.cover,
+          ),
         ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // ── Illustration area (top 58%) ──────────────────────────────
-            SizedBox(
-              height: size.height * 0.55,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Background glow circle
-                  Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withOpacity(0.07),
-                    ),
+
+        // ── Text content (bottom — white card) ───────────────────────────
+        Expanded(
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(32, 32, 32, 100),
+            color: const Color(0xFFF8FAF8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.title,
+                  style: const TextStyle(
+                    color: Color(0xFF1A1A1A),
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                    height: 1.25,
                   ),
-
-                  // Floating small emojis
-                  ...List.generate(data.floatingEmojis.length, (i) {
-                    final angles = [
-                      const Offset(-110, -80),
-                      const Offset(100, -90),
-                      const Offset(0, 115),
-                    ];
-                    return AnimatedBuilder(
-                      animation: _float,
-                      builder: (_, __) {
-                        final offset = angles[i % angles.length];
-                        final floatY = _float.value * (i.isEven ? 1 : -1);
-                        return Transform.translate(
-                          offset: Offset(offset.dx, offset.dy + floatY * 0.6),
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withOpacity(0.12),
-                              border: Border.all(
-                                color: Colors.white.withOpacity(0.2),
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                data.floatingEmojis[i],
-                                style: const TextStyle(fontSize: 24),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  }),
-
-                  // Main emoji in frosted glass circle
-                  AnimatedBuilder(
-                    animation: _float,
-                    builder: (_, __) => Transform.translate(
-                      offset: Offset(0, _float.value * 0.4),
-                      child: Container(
-                        width: 140,
-                        height: 140,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withOpacity(0.18),
-                          border: Border.all(
-                            color: Colors.white.withOpacity(0.4),
-                            width: 2,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.15),
-                              blurRadius: 30,
-                              spreadRadius: 5,
-                            ),
-                          ],
-                        ),
-                        child: Center(
-                          child: Text(
-                            data.emoji,
-                            style: const TextStyle(fontSize: 64),
-                          ),
-                        ),
-                      ),
-                    ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  data.subtitle,
+                  style: const TextStyle(
+                    color: Color(0xFF666666),
+                    fontSize: 15,
+                    height: 1.55,
                   ),
-                ],
-              ),
-            ),
-
-            // ── Text content (bottom section — white card) ───────────────
-            Expanded(
-              child: Container(
-                width: double.infinity,
-                padding:
-                    const EdgeInsets.fromLTRB(32, 36, 32, 100),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFF8FAF8),
-                  borderRadius:
-                      BorderRadius.vertical(top: Radius.circular(32)),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      data.title,
-                      style: const TextStyle(
-                        color: Color(0xFF1A1A1A),
-                        fontSize: 26,
-                        fontWeight: FontWeight.bold,
-                        height: 1.25,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      data.subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFF666666),
-                        fontSize: 15,
-                        height: 1.55,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

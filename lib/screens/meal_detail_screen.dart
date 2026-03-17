@@ -7,6 +7,23 @@ import '../models/meal.dart';
 import '../providers/meal_provider.dart';
 import '../widgets/nutrition_card.dart';
 
+const _kGreyscaleMatrix = <double>[
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0.2126, 0.7152, 0.0722, 0, 0,
+  0,      0,      0,      1, 0,
+];
+
+class _MealImagePlaceholder extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return ColorFiltered(
+      colorFilter: const ColorFilter.matrix(_kGreyscaleMatrix),
+      child: Image.asset('assets/keto-logo.png', fit: BoxFit.cover),
+    );
+  }
+}
+
 class MealDetailScreen extends StatefulWidget {
   final Meal meal;
 
@@ -18,6 +35,7 @@ class MealDetailScreen extends StatefulWidget {
 
 class _MealDetailScreenState extends State<MealDetailScreen> {
   bool _refreshing = false;
+  String _nutritionError = '';
 
   Meal _latestMeal(MealProvider provider) {
     try {
@@ -113,15 +131,13 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                 flexibleSpace: FlexibleSpaceBar(
                   background: Hero(
                     tag: 'meal-image-${meal.id}',
-                    child: Image.file(
-                      File(meal.imagePath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(
-                        color: const Color(0xFFEEEEEE),
-                        child: const Icon(Icons.broken_image_outlined,
-                            color: Color(0xFFBBBBBB), size: 64),
-                      ),
-                    ),
+                    child: meal.imagePath != null
+                        ? Image.file(
+                            File(meal.imagePath!),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => _MealImagePlaceholder(),
+                          )
+                        : _MealImagePlaceholder(),
                   ),
                 ),
               ),
@@ -174,6 +190,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       ] else ...[
                         _NoNutritionCard(
                           loading: _refreshing,
+                          error: _nutritionError,
                           onFetch: () =>
                               _refreshNutrition(meal, provider),
                         ),
@@ -198,6 +215,8 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     final descController =
         TextEditingController(text: meal.description);
     DateTime editTime = meal.mealTime;
+    bool isSaving = false;
+    bool wasSaved = false;
 
     await showModalBottomSheet(
       context: context,
@@ -396,13 +415,23 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   const SizedBox(height: 20),
 
                   ElevatedButton(
-                    onPressed: () async {
-                      final newDesc = descController.text.trim();
-                      if (newDesc.isEmpty) return;
-                      await provider.updateMeal(
-                          meal, editTime, newDesc);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
+                    onPressed: isSaving
+                        ? null
+                        : () async {
+                            final newDesc = descController.text.trim();
+                            if (newDesc.isEmpty) return;
+                            setSheetState(() => isSaving = true);
+                            try {
+                              await provider.updateMeal(
+                                  meal, editTime, newDesc);
+                              wasSaved = true;
+                            } finally {
+                              if (ctx.mounted) {
+                                setSheetState(() => isSaving = false);
+                              }
+                            }
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF4CAF50),
                       foregroundColor: Colors.white,
@@ -411,11 +440,20 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12)),
                     ),
-                    child: const Text(
-                      'Save Changes',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text(
+                            'Save Changes',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
                   ),
                 ],
               ),
@@ -426,6 +464,33 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
     );
 
     descController.dispose();
+
+    if (wasSaved && mounted) {
+      _recalcNutritionAfterEdit(_latestMeal(provider), provider);
+    }
+  }
+
+  void _recalcNutritionAfterEdit(Meal meal, MealProvider provider) {
+    bool done = false;
+
+    provider.fetchNutrition(meal).then((_) {
+      done = true;
+    }).catchError((dynamic e) {
+      done = true;
+      debugPrint('Nutrition recalc error: $e');
+    });
+
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+                'Nutrition recalculation is taking a while — it will be updated in the background.'),
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    });
   }
 
   // ── Delete confirm ────────────────────────────────────────────────────────
@@ -514,19 +579,19 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
 
   Future<void> _refreshNutrition(
       Meal meal, MealProvider provider) async {
-    setState(() => _refreshing = true);
+    setState(() {
+      _refreshing = true;
+      _nutritionError = '';
+    });
     try {
       await provider.fetchNutrition(meal);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Nutrition updated!')),
-        );
+        setState(() => _nutritionError = '');
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not fetch nutrition: $e')),
-        );
+        setState(() => _nutritionError =
+            'Nutrition data unavailable right now. Please try again later.');
       }
     } finally {
       if (mounted) setState(() => _refreshing = false);
@@ -567,10 +632,14 @@ class _RefreshButton extends StatelessWidget {
 
 class _NoNutritionCard extends StatelessWidget {
   final bool loading;
+  final String error;
   final VoidCallback onFetch;
 
-  const _NoNutritionCard(
-      {required this.loading, required this.onFetch});
+  const _NoNutritionCard({
+    required this.loading,
+    required this.onFetch,
+    this.error = '',
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -593,14 +662,20 @@ class _NoNutritionCard extends StatelessWidget {
           const Icon(Icons.science_outlined,
               color: Color(0xFFBBBBBB), size: 40),
           const SizedBox(height: 12),
-          const Text(
-            'Nutrition not yet available',
-            style: TextStyle(color: Color(0xFF555555), fontSize: 15),
+          Text(
+            error.isNotEmpty
+                ? 'Nutrition unavailable right now'
+                : 'Nutrition not yet available',
+            style: const TextStyle(
+                color: Color(0xFF555555), fontSize: 15),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Tap the button below to fetch nutrition data.',
-            style: TextStyle(color: Color(0xFF888888), fontSize: 12),
+          Text(
+            error.isNotEmpty
+                ? error
+                : 'Tap the button below to fetch nutrition data.',
+            style: const TextStyle(
+                color: Color(0xFF888888), fontSize: 12),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 16),
@@ -613,9 +688,12 @@ class _NoNutritionCard extends StatelessWidget {
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: Colors.white),
                   )
-                : const Icon(Icons.auto_awesome, size: 18),
-            label:
-                Text(loading ? 'Fetching…' : 'Fetch Nutrition with AI'),
+                : const Icon(Icons.refresh, size: 18),
+            label: Text(loading
+                ? 'Fetching…'
+                : error.isNotEmpty
+                    ? 'Try Again'
+                    : 'Fetch Nutrition with AI'),
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF4CAF50),
               foregroundColor: Colors.white,

@@ -20,8 +20,9 @@ class DatabaseService {
 
     return openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createTables,
+      onUpgrade: _onUpgrade,
     );
   }
 
@@ -29,7 +30,7 @@ class DatabaseService {
     await db.execute('''
       CREATE TABLE meals (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        image_path TEXT NOT NULL,
+        image_path TEXT,
         meal_time TEXT NOT NULL,
         description TEXT NOT NULL,
         calories REAL,
@@ -39,6 +40,29 @@ class DatabaseService {
         fiber REAL
       )
     ''');
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      // Recreate table to drop the NOT NULL constraint on image_path
+      await db.execute('''
+        CREATE TABLE meals_new (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          image_path TEXT,
+          meal_time TEXT NOT NULL,
+          description TEXT NOT NULL,
+          calories REAL,
+          protein REAL,
+          carbs REAL,
+          fat REAL,
+          fiber REAL
+        )
+      ''');
+      await db.execute(
+          'INSERT INTO meals_new SELECT id, image_path, meal_time, description, calories, protein, carbs, fat, fiber FROM meals');
+      await db.execute('DROP TABLE meals');
+      await db.execute('ALTER TABLE meals_new RENAME TO meals');
+    }
   }
 
   /// Insert a new meal and return its generated id.
@@ -104,6 +128,33 @@ class DatabaseService {
   Future<void> deleteMeal(int id) async {
     final db = await database;
     await db.delete('meals', where: 'id = ?', whereArgs: [id]);
+  }
+
+  /// Return the relative image paths for meals older than [cutoff] that still
+  /// have an image stored, so the caller can delete the actual files.
+  Future<List<String>> getImagePathsOlderThan(DateTime cutoff) async {
+    final db = await database;
+    final rows = await db.query(
+      'meals',
+      columns: ['image_path'],
+      where: 'meal_time < ? AND image_path IS NOT NULL',
+      whereArgs: [cutoff.toIso8601String()],
+    );
+    return rows
+        .map((r) => r['image_path'] as String)
+        .where((p) => p.isNotEmpty)
+        .toList();
+  }
+
+  /// Clear the image_path column for meals older than [cutoff].
+  Future<void> clearImagePathsOlderThan(DateTime cutoff) async {
+    final db = await database;
+    await db.update(
+      'meals',
+      {'image_path': null},
+      where: 'meal_time < ? AND image_path IS NOT NULL',
+      whereArgs: [cutoff.toIso8601String()],
+    );
   }
 
   /// Close the database (useful for testing).

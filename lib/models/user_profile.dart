@@ -22,12 +22,13 @@ class NutritionTargets {
   );
 
   factory NutritionTargets.fromJson(Map<String, dynamic> json) {
+    double val(String key) => (json[key] as num? ?? 0).toDouble();
     return NutritionTargets(
-      calories: (json['calories'] as num).toDouble(),
-      protein: (json['protein_g'] as num).toDouble(),
-      carbs: (json['carbs_g'] as num).toDouble(),
-      fat: (json['fat_g'] as num).toDouble(),
-      fiber: (json['fiber_g'] as num).toDouble(),
+      calories: val('calories'),
+      protein: val('protein'),
+      carbs: val('carbs'),
+      fat: val('fat'),
+      fiber: val('fiber'),
     );
   }
 

@@ -17,6 +17,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   UserProfile? _profile;
   bool _loading = true;
+  int _retentionDays = 30;
 
   @override
   void initState() {
@@ -25,8 +26,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _load() async {
-    final p = await UserProfileService().loadProfile();
-    if (mounted) setState(() { _profile = p; _loading = false; });
+    final svc = UserProfileService();
+    final p = await svc.loadProfile();
+    final days = await svc.getStorageRetentionDays();
+    if (mounted) {
+      setState(() {
+        _profile = p;
+        _retentionDays = days;
+        _loading = false;
+      });
+    }
   }
 
   @override
@@ -92,12 +101,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 24),
                 ],
 
+                // ── Storage ──────────────────────────────────────────────────
+                _SectionHeader('Storage'),
+                const SizedBox(height: 12),
+                _StorageRetentionCard(
+                  days: _retentionDays,
+                  onChanged: (days) async {
+                    await UserProfileService().setStorageRetentionDays(days);
+                    if (mounted) setState(() => _retentionDays = days);
+                  },
+                  onCleanNow: () async {
+                    await context
+                        .read<MealProvider>()
+                        .runStorageCleanup(_retentionDays);
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Old images cleaned up.')),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: 24),
+
                 // ── Legal ────────────────────────────────────────────────────
                 _SectionHeader('Legal'),
                 const SizedBox(height: 12),
                 _ActionTile(
-                  icon: Icons.shield_outlined,
-                  label: 'Privacy Policy',
+                  icon: Icons.gavel_outlined,
+                  label: 'Terms & Conditions',
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -113,7 +145,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 _InfoTile(
                   icon: Icons.eco,
-                  title: 'Keto Diary',
+                  title: 'KetoDiary',
                   subtitle: 'Version 1.0.0',
                 ),
                 _InfoTile(
@@ -309,6 +341,14 @@ class _NutritionTargetsCardState extends State<_NutritionTargetsCard> {
   void initState() {
     super.initState();
     _resetControllers();
+  }
+
+  @override
+  void didUpdateWidget(_NutritionTargetsCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.targets != widget.targets) {
+      _resetControllers();
+    }
   }
 
   void _resetControllers() {
@@ -600,6 +640,108 @@ class _MacroRow extends StatelessWidget {
                 fontSize: 14,
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Storage retention card
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _StorageRetentionCard extends StatelessWidget {
+  final int days;
+  final ValueChanged<int> onChanged;
+  final VoidCallback onCleanNow;
+
+  const _StorageRetentionCard({
+    required this.days,
+    required this.onChanged,
+    required this.onCleanNow,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFEEEEEE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storage_outlined,
+                  color: Color(0xFF4CAF50), size: 18),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Keep images & descriptions for',
+                  style: TextStyle(
+                    color: Color(0xFF1A1A1A),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4CAF50).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '$days days',
+                  style: const TextStyle(
+                    color: Color(0xFF4CAF50),
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Images from meals older than this will be automatically removed to save storage space.',
+            style: TextStyle(color: Color(0xFF888888), fontSize: 12, height: 1.4),
+          ),
+          Slider(
+            value: days.toDouble(),
+            min: 7,
+            max: 90,
+            divisions: 83,
+            activeColor: const Color(0xFF4CAF50),
+            inactiveColor: const Color(0xFFE0E0E0),
+            onChanged: (v) => onChanged(v.round()),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: const [
+              Text('7 days', style: TextStyle(color: Color(0xFFAAAAAA), fontSize: 11)),
+              Text('90 days', style: TextStyle(color: Color(0xFFAAAAAA), fontSize: 11)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onCleanNow,
+              icon: const Icon(Icons.cleaning_services_outlined, size: 16),
+              label: const Text('Clean Up Now'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF4CAF50),
+                side: const BorderSide(color: Color(0xFF4CAF50)),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
         ],
       ),
     );

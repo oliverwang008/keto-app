@@ -8,6 +8,7 @@ class UserProfileService {
 
   // Keys
   static const _kPrivacyAccepted = 'privacy_accepted';
+  static const _kPrivacyAcceptedAt = 'privacy_accepted_at';
   static const _kFirstLaunch = 'is_first_launch';
   static const _kProfileSet = 'is_profile_set';
   static const _kName = 'profile_name';
@@ -23,6 +24,17 @@ class UserProfileService {
   static const _kFat = 'nutrition_fat';
   static const _kFiber = 'nutrition_fiber';
   static const _kExplanation = 'nutrition_explanation';
+  static const _kStorageRetentionDays = 'storage_retention_days';
+
+  Future<int> getStorageRetentionDays() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_kStorageRetentionDays) ?? 30;
+  }
+
+  Future<void> setStorageRetentionDays(int days) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kStorageRetentionDays, days);
+  }
 
   Future<bool> hasAcceptedPrivacy() async {
     final prefs = await SharedPreferences.getInstance();
@@ -32,6 +44,17 @@ class UserProfileService {
   Future<void> markPrivacyAccepted() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kPrivacyAccepted, true);
+    await prefs.setString(
+        _kPrivacyAcceptedAt, DateTime.now().toIso8601String());
+  }
+
+  /// Returns the ISO-8601 timestamp when the user accepted, or null if not yet
+  /// accepted (e.g. existing installs that pre-date this field).
+  Future<DateTime?> getPrivacyAcceptedAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kPrivacyAcceptedAt);
+    if (raw == null) return null;
+    return DateTime.tryParse(raw);
   }
 
   Future<bool> isFirstLaunch() async {

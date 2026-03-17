@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../services/user_profile_service.dart';
 import 'onboarding_screen.dart';
-import 'home_screen.dart';
 
 class PrivacyPolicyScreen extends StatefulWidget {
-  /// When [isFirstLaunch] is true the "Accept" button navigates to the
-  /// onboarding flow; otherwise it goes straight to HomeScreen.
+  /// [isFirstLaunch] true  → first-use gate: must scroll & accept to proceed.
+  /// [isFirstLaunch] false → read-only view from Settings: no accept footer.
   final bool isFirstLaunch;
 
   const PrivacyPolicyScreen({super.key, required this.isFirstLaunch});
@@ -15,15 +15,29 @@ class PrivacyPolicyScreen extends StatefulWidget {
 }
 
 class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
+  // First-launch gate state
   bool _agreed = false;
   bool _saving = false;
-  final _scrollCtrl = ScrollController();
   bool _scrolledToBottom = false;
+
+  // Read-only view state
+  DateTime? _acceptedAt;
+
+  final _scrollCtrl = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _scrollCtrl.addListener(_onScroll);
+    if (widget.isFirstLaunch) {
+      _scrollCtrl.addListener(_onScroll);
+    } else {
+      _loadAcceptedAt();
+    }
+  }
+
+  Future<void> _loadAcceptedAt() async {
+    final dt = await UserProfileService().getPrivacyAcceptedAt();
+    if (mounted) setState(() => _acceptedAt = dt);
   }
 
   @override
@@ -37,7 +51,6 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
   void _onScroll() {
     if (_scrolledToBottom) return;
     final pos = _scrollCtrl.position;
-    // Consider "read" once within 120 px of the bottom
     if (pos.pixels >= pos.maxScrollExtent - 120) {
       setState(() => _scrolledToBottom = true);
     }
@@ -50,9 +63,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) => widget.isFirstLaunch
-            ? const OnboardingScreen()
-            : const HomeScreen(),
+        pageBuilder: (_, __, ___) => const OnboardingScreen(),
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 400),
@@ -65,23 +76,21 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: Colors.white,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text(
-          'Privacy Policy Required',
+          'Agreement Required',
           style: TextStyle(
               color: Color(0xFF1A1A1A),
               fontWeight: FontWeight.bold,
               fontSize: 17),
         ),
         content: const Text(
-          'You must accept the Privacy Policy to use Keto Diary. '
+          'You must accept the Terms & Conditions to use KetoDiary. '
           'If you do not agree, please close the app.\n\n'
           'Your data is stored locally on your device and is only '
           'shared with our AI backend to analyse your meals and '
           'calculate your personalised nutrition plan.',
-          style: TextStyle(
-              color: Color(0xFF555555), fontSize: 14, height: 1.5),
+          style: TextStyle(color: Color(0xFF555555), fontSize: 14, height: 1.5),
         ),
         actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         actions: [
@@ -95,7 +104,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10)),
               ),
-              child: const Text('Review Policy'),
+              child: const Text('Review Terms'),
             ),
           ),
         ],
@@ -105,16 +114,45 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // ── Read-only view (opened from Settings) ─────────────────────────────
+    if (!widget.isFirstLaunch) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
+          title: const Text('Terms & Conditions'),
+          backgroundColor: Colors.white,
+          foregroundColor: const Color(0xFF1A1A1A),
+          elevation: 0,
+          surfaceTintColor: Colors.transparent,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                color: Color(0xFF4CAF50)),
+            onPressed: () => Navigator.pop(context),
+          ),
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _scrollCtrl,
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: const _PolicyBody(),
+              ),
+            ),
+            _AcceptedBanner(acceptedAt: _acceptedAt),
+          ],
+        ),
+      );
+    }
+
+    // ── First-launch gate ─────────────────────────────────────────────────
     final canAccept = _agreed && _scrolledToBottom;
 
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          // ── Header ──────────────────────────────────────────────────────
           _Header(),
-
-          // ── Scrollable policy body ───────────────────────────────────────
           Expanded(
             child: NotificationListener<ScrollNotification>(
               child: SingleChildScrollView(
@@ -124,8 +162,6 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
               ),
             ),
           ),
-
-          // ── Sticky accept footer ─────────────────────────────────────────
           _AcceptFooter(
             agreed: _agreed,
             canAccept: canAccept,
@@ -173,10 +209,10 @@ class _Header extends StatelessWidget {
             child: const Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('🥑', style: TextStyle(fontSize: 16)),
+                Icon(Icons.eco_outlined, color: Colors.white, size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'Keto Diary',
+                  'KetoDiary',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -188,7 +224,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           const Text(
-            'Privacy Policy',
+            'Terms & Conditions',
             style: TextStyle(
               color: Colors.white,
               fontSize: 26,
@@ -217,9 +253,9 @@ class _Header extends StatelessWidget {
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Your meal data stays on your device. '
-                    'Only meal photos and your profile are shared with '
-                    'our AI service to power analysis and nutrition targets.',
+                    'Your profile and meal diary are stored only on your device. '
+                    'Data is sent to AI solely for analysis and is never '
+                    'retained on any server.',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -237,7 +273,7 @@ class _Header extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Policy body
+// Document body
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _PolicyBody extends StatelessWidget {
@@ -248,133 +284,362 @@ class _PolicyBody extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
+
+        // ── Data at a Glance ───────────────────────────────────────────
+        _DataSummaryBox(),
+        SizedBox(height: 24),
+
+        // ── Part A — Terms of Use ──────────────────────────────────────
+        _PartHeader(label: 'Part A — Terms of Use'),
+
         _Section(
-          title: '1. Who We Are',
+          title: '1. Acceptance of Terms',
           body:
-              'Keto Diary ("we", "our", or "the app") is a personal nutrition '
-              'tracking application. This Privacy Policy describes how we handle '
-              'your information when you use the app on your mobile device.',
+              'By downloading, installing, or using KetoDiary ("the App"), '
+              'you agree to be bound by these Terms & Conditions and our '
+              'Privacy Policy (Part B). If you do not agree to all of these '
+              'terms, do not use the App.',
         ),
         _Section(
-          title: '2. Information We Collect',
+          title: '2. Licence Grant',
           body:
-              'We collect only what is necessary to provide our services:\n\n'
+              'OliTech Pty Ltd grants you a personal, non-exclusive, non-transferable, '
+              'revocable licence to use the App on devices you own or control, '
+              'solely for your personal, non-commercial purposes.',
+        ),
+        _Section(
+          title: '3. Acceptable Use',
+          body:
+              'You agree not to:\n\n'
+              '• Reverse-engineer, decompile, or disassemble the App.\n\n'
+              '• Use the App to transmit harmful, offensive, or illegal content.\n\n'
+              '• Attempt to gain unauthorised access to our backend services.\n\n'
+              '• Resell or sublicence the App or its outputs.',
+        ),
+        _Section(
+          title: '4. AI-Generated Content',
+          body:
+              'The App uses artificial intelligence to analyse meal photos and '
+              'estimate nutritional content. AI outputs are approximate and for '
+              'informational purposes only. They are not a substitute for advice '
+              'from a qualified dietitian, nutritionist, or medical professional. '
+              'You are solely responsible for any dietary decisions you make '
+              'based on information provided by the App.',
+        ),
+        _Section(
+          title: '5. Intellectual Property',
+          body:
+              'All content, design, code, trademarks, and materials in the App '
+              'are owned by or licenced to OliTech Pty Ltd and are protected by '
+              'applicable intellectual property laws. You may not copy, '
+              'reproduce, or create derivative works without our express '
+              'written permission.',
+        ),
+        _Section(
+          title: '6. Disclaimers',
+          body:
+              'The App is provided "as is" and "as available" without warranties '
+              'of any kind, express or implied, including fitness for a '
+              'particular purpose. We do not warrant that the App will be '
+              'uninterrupted, error-free, or that results will be accurate.\n\n'
+              'To the maximum extent permitted by law, OliTech Pty Ltd shall not be '
+              'liable for any indirect, incidental, special, or consequential '
+              'damages arising from your use of the App.',
+        ),
+        _Section(
+          title: '7. Changes to These Terms',
+          body:
+              'We may update these Terms from time to time. We will notify you '
+              'of material changes by requiring you to re-accept before '
+              'continuing to use the App. Continued use after any update '
+              'constitutes acceptance of the revised Terms.',
+        ),
+
+        // ── Part B — Privacy Policy ────────────────────────────────────
+        _PartHeader(label: 'Part B — Privacy Policy'),
+
+        _Section(
+          title: '8. Who We Are',
+          body:
+              'KetoDiary is developed and operated by OliTech Pty Ltd. This Privacy '
+              'Policy describes how we handle your information when you use '
+              'the App on your mobile device.',
+        ),
+        _Section(
+          title: '9. Information We Collect',
+          body:
+              'We collect only the minimum necessary to provide our services:\n\n'
               '• Personal profile data you voluntarily enter — your first name, '
               'age, gender, height, weight, activity level, and keto goal. This '
-              'is used solely to calculate your personalised daily nutrition '
-              'targets.\n\n'
+              'data is stored exclusively on your device and is sent to our AI '
+              'backend solely to calculate your personalised nutrition targets. '
+              'It is never retained on our servers after the response is '
+              'returned.\n\n'
               '• Meal photographs you capture or select from your photo library. '
-              'These images are sent to our AI backend to generate a written '
-              'description and estimate nutritional content.\n\n'
-              '• Meal descriptions and timestamps you log. These are stored '
-              'entirely on your device and are never transmitted unless you '
-              'explicitly request a nutrition analysis.\n\n'
+              'Photos are stored locally on your device. If you choose to use '
+              'AI description, the image is transmitted to our backend for '
+              'analysis and immediately discarded — it is not stored on any '
+              'server.\n\n'
+              '• Meal descriptions and nutrition data you log. These are stored '
+              'entirely on your device in a local database and are never '
+              'transmitted to any server.\n\n'
               'We do not collect your location, contacts, browsing history, '
               'advertising identifiers, or any other device data.',
         ),
         _Section(
-          title: '3. How We Use Your Information',
+          title: '10. How We Use Your Information',
           body:
-              '• AI meal analysis: When you add a meal photo, the image is '
-              'securely transmitted to our cloud backend — hosted on Google '
-              'Cloud Run in the Singapore (asia-southeast1) region — where an '
-              'AI model generates a meal description and nutritional estimates. '
-              'The image and results are not stored on our servers after the '
-              'response is returned.\n\n'
-              '• Personalised nutrition calculation: When you set up your '
-              'profile, your body measurements and goal are sent to the same '
-              'backend to calculate recommended daily macronutrient targets. '
-              'This data is processed transiently and not retained.\n\n'
-              '• Local storage: All meal logs, photos, and nutrition data are '
-              'stored in a local SQLite database and file system on your device. '
-              'We do not sync or upload this data to any server.',
+              '• AI meal photo analysis: When you add a meal photo and request '
+              'AI analysis, the image is securely transmitted (TLS/HTTPS) to '
+              'our cloud backend — hosted on Google Cloud Run in the Singapore '
+              '(asia-southeast1) region. The AI generates a text description '
+              'and the image is immediately discarded from the server. Neither '
+              'the image nor the description is stored on our infrastructure.\n\n'
+              '• AI nutrition estimation: When you request nutrition data, only '
+              'the text description of the meal is sent to our backend. The '
+              'resulting nutrition values are returned to your device and stored '
+              'locally. No meal data is retained on our servers.\n\n'
+              '• Personalised nutrition calculation: When you set up or update '
+              'your profile, your measurements and goals are sent to the backend '
+              'to calculate recommended daily targets. This data is processed '
+              'in real time and discarded immediately — nothing is written to '
+              'any server-side database.\n\n'
+              '• Local storage only: All meal logs, photos, descriptions, and '
+              'nutrition values are stored in a local SQLite database on your '
+              'device. We have no access to this data and do not sync it to '
+              'any server.',
         ),
         _Section(
-          title: '4. Data Storage and Security',
+          title: '11. Data Storage and Security',
           body:
-              '• On-device storage: Your meal diary, photos, and profile '
-              'settings reside exclusively on your device. Deleting the app '
-              'removes all locally stored data.\n\n'
-              '• In-transit security: All data transmitted to our backend is '
-              'encrypted using TLS (HTTPS). We do not send data over unencrypted '
-              'connections.\n\n'
-              '• Backend retention: Our cloud function processes requests in '
-              'real time. We do not maintain a database of user profiles, meal '
-              'photographs, or query results. Request logs (IP address, '
-              'timestamp, HTTP status) may be retained for up to 30 days by '
-              'Google Cloud for operational purposes.',
+              '• On-device only: Your complete meal diary — including photos, '
+              'descriptions, nutrition history, and profile — resides exclusively '
+              'on your device. Deleting the App removes all locally stored data.\n\n'
+              '• In-transit encryption: All data sent to our backend is '
+              'encrypted using TLS 1.2+ (HTTPS). We never send data over '
+              'unencrypted connections.\n\n'
+              '• No server-side database: Our backend is a stateless Cloud Run '
+              'function. We operate no database of user profiles, meal records, '
+              'or photos. Each request is processed and the data is discarded '
+              'when the response is sent.\n\n'
+              '• Infrastructure logs: Google Cloud Run may retain standard '
+              'infrastructure logs — IP address, request timestamp, and HTTP '
+              'status code — for up to 30 days for operational purposes. These '
+              'logs do not contain your profile or meal data.',
         ),
         _Section(
-          title: '5. Third-Party Services',
+          title: '12. Third-Party Services',
           body:
-              'We use the following third-party services to operate the app:\n\n'
-              '• Anthropic (Claude AI): Our backend uses the Anthropic API to '
-              'analyse meal photos and generate nutrition targets. Data sent to '
-              'Anthropic is subject to Anthropic\'s Privacy Policy '
-              '(anthropic.com/privacy). Anthropic does not use API data to '
-              'train its models by default.\n\n'
-              '• Google Cloud Run: Our backend API is hosted on Google Cloud '
-              'Platform. Google may process request metadata in accordance with '
-              'the Google Cloud Privacy Notice (cloud.google.com/terms/cloud-'
-              'privacy-notice).\n\n'
+              'We use the following third-party services to operate the App:\n\n'
+              '• Anthropic (Claude AI): Our backend passes meal photos and '
+              'descriptions to the Anthropic API to generate descriptions and '
+              'nutrition estimates. Anthropic explicitly does not use API '
+              'request data to train its models. Anthropic may retain API '
+              'inputs and outputs for up to 30 days solely for trust-and-safety '
+              'monitoring, after which they are deleted. Your personal profile '
+              'is never sent to Anthropic. For full details, see '
+              'anthropic.com/privacy.\n\n'
+              '• Google Cloud Run: Our API is hosted on Google Cloud Platform '
+              'in the Singapore region. Google may process request metadata '
+              'per the Google Cloud Privacy Notice '
+              '(cloud.google.com/terms/cloud-privacy-notice).\n\n'
               'We do not integrate any advertising networks, analytics SDKs, '
               'crash-reporting tools, or social media trackers.',
         ),
         _Section(
-          title: '6. Data Sharing',
+          title: '13. Data Sharing',
           body:
               'We do not sell, rent, or trade your personal information to any '
               'third party, ever.\n\n'
-              'We share data only as described in Section 5 — specifically, '
-              'sending meal images and profile measurements to our AI backend '
-              'for the sole purpose of generating the analysis you requested. '
-              'No data is shared for advertising or profiling purposes.',
+              'The only data transmission that occurs is:\n\n'
+              '• Meal photos → AI backend (to generate a description) — '
+              'photo discarded immediately after.\n\n'
+              '• Meal description → AI backend (to estimate nutrition values) — '
+              'description discarded immediately after.\n\n'
+              '• Profile measurements → AI backend (to calculate your targets) — '
+              'measurements discarded immediately after.\n\n'
+              'Your complete meal diary, all logged meals, photos stored on '
+              'your device, and all nutrition history are never transmitted '
+              'anywhere. No data is shared for advertising, analytics, or '
+              'profiling purposes.',
         ),
         _Section(
-          title: '7. Your Rights and Choices',
+          title: '14. Your Rights and Choices',
           body:
-              '• Access and portability: All data the app holds is stored on '
+              '• Access and portability: All data the App holds is stored on '
               'your device in a local SQLite database. You have full access to '
               'this data at any time.\n\n'
-              '• Deletion: You can delete individual meals within the app. To '
-              'delete all data, uninstall the app or clear its data in your '
+              '• Deletion: You can delete individual meals within the App. To '
+              'delete all data, uninstall the App or clear its data in your '
               'device\'s Settings → Apps menu.\n\n'
-              '• Permissions: The app requests access to your camera and photo '
+              '• Permissions: The App requests access to your camera and photo '
               'library to add meal photos. You may revoke these permissions at '
               'any time in your device\'s privacy settings; the core diary '
               'functionality will continue to work for manually entered meals.\n\n'
-              '• Opt out of AI analysis: You can use the app to log meals '
-              'without triggering AI analysis by not adding photos or by not '
-              'tapping "Fetch Nutrition with AI" on the meal detail screen.',
+              '• Opt out of AI analysis: You can log meals without triggering '
+              'AI analysis by not adding photos or by not tapping '
+              '"Fetch Nutrition with AI" on the meal detail screen.',
         ),
         _Section(
-          title: '8. Children\'s Privacy',
+          title: '15. Children\'s Privacy',
           body:
-              'Keto Diary is not directed to children under the age of 13. '
+              'KetoDiary is not directed to children under the age of 13. '
               'We do not knowingly collect personal information from children. '
               'If you believe a child has provided us with information, please '
               'contact us and we will promptly address the issue.',
         ),
         _Section(
-          title: '9. Changes to This Policy',
+          title: '16. Contact Us',
           body:
-              'We may update this Privacy Policy from time to time. When we do, '
-              'we will revise the "Last updated" date at the top of this page '
-              'and, for material changes, require you to re-accept the policy '
-              'before continuing to use the app. We encourage you to review '
-              'this policy periodically.',
-        ),
-        _Section(
-          title: '10. Contact Us',
-          body:
-              'If you have any questions, concerns, or requests regarding this '
-              'Privacy Policy or the data we process, please contact us:\n\n'
-              'Keto Diary Support\n'
-              'Email: privacy@ketodiary.app\n\n'
+              'If you have any questions, concerns, or requests regarding these '
+              'Terms or the data we process, please contact us:\n\n'
+              'OliTech Pty Ltd — KetoDiary Support\n'
+              'Email: support@olitech.org\n\n'
               'We aim to respond to all enquiries within 5 business days.',
         ),
+
         SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Part header
+// ─────────────────────────────────────────────────────────────────────────────
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Data at a Glance summary box
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _DataSummaryBox extends StatelessWidget {
+  const _DataSummaryBox();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F8F1),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.verified_user_outlined,
+                  color: Color(0xFF2E7D32), size: 18),
+              SizedBox(width: 8),
+              Text(
+                'Your Data — At a Glance',
+                style: TextStyle(
+                  color: Color(0xFF1B5E20),
+                  fontSize: 14,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _SummaryRow(
+            icon: Icons.smartphone_outlined,
+            text: 'Your profile & all meal data are stored '
+                'only on your device — nowhere else.',
+          ),
+          _SummaryRow(
+            icon: Icons.send_outlined,
+            text: 'Data is sent to AI only when you request '
+                'analysis (photo description or nutrition).',
+          ),
+          _SummaryRow(
+            icon: Icons.delete_sweep_outlined,
+            text: 'AI processes your data transiently — '
+                'it is discarded immediately after responding.',
+          ),
+          _SummaryRow(
+            icon: Icons.model_training_outlined,
+            text: 'Anthropic (Claude AI) does not use your '
+                'data to train its models.',
+          ),
+          _SummaryRow(
+            icon: Icons.block_outlined,
+            text: 'We never sell, share, or use your data '
+                'for advertising or profiling.',
+            last: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final bool last;
+
+  const _SummaryRow({
+    required this.icon,
+    required this.text,
+    this.last = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: last ? 0 : 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: const Color(0xFF4CAF50), size: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF2E4A2E),
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Part header
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _PartHeader extends StatelessWidget {
+  final String label;
+  const _PartHeader({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF4CAF50).withOpacity(0.10),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.2)),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF2E7D32),
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
     );
   }
 }
@@ -477,10 +742,8 @@ class _AcceptFooter extends StatelessWidget {
                       color: Colors.grey[400], size: 16),
                   const SizedBox(width: 4),
                   Text(
-                    'Scroll to read the full policy',
-                    style: TextStyle(
-                        color: Colors.grey[400],
-                        fontSize: 12),
+                    'Scroll to read the full terms',
+                    style: TextStyle(color: Colors.grey[400], fontSize: 12),
                   ),
                 ],
               ),
@@ -489,9 +752,7 @@ class _AcceptFooter extends StatelessWidget {
           // Checkbox row
           InkWell(
             borderRadius: BorderRadius.circular(10),
-            onTap: scrolledToBottom
-                ? () => onToggle(!agreed)
-                : null,
+            onTap: scrolledToBottom ? () => onToggle(!agreed) : null,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
@@ -509,8 +770,7 @@ class _AcceptFooter extends StatelessWidget {
                     ),
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(4)),
-                    materialTapTargetSize:
-                        MaterialTapTargetSize.shrinkWrap,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     visualDensity: VisualDensity.compact,
                   ),
                   const SizedBox(width: 10),
@@ -528,10 +788,9 @@ class _AcceptFooter extends StatelessWidget {
                           ),
                           children: const [
                             TextSpan(
-                                text:
-                                    'I have read and agree to the '),
+                                text: 'I have read and agree to the '),
                             TextSpan(
-                              text: 'Privacy Policy',
+                              text: 'Terms & Conditions',
                               style: TextStyle(
                                 color: Color(0xFF4CAF50),
                                 fontWeight: FontWeight.w600,
@@ -540,9 +799,7 @@ class _AcceptFooter extends StatelessWidget {
                               ),
                             ),
                             TextSpan(
-                                text:
-                                    '. I understand how my data is '
-                                    'collected and used as described above.'),
+                                text: ' and Privacy Policy included above.'),
                           ],
                         ),
                       ),
@@ -599,6 +856,59 @@ class _AcceptFooter extends StatelessWidget {
                 decorationColor: Color(0xFFAAAAAA),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Accepted banner (read-only / settings view)
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _AcceptedBanner extends StatelessWidget {
+  final DateTime? acceptedAt;
+
+  const _AcceptedBanner({required this.acceptedAt});
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    final label = acceptedAt != null
+        ? DateFormat("d MMM yyyy 'at' h:mm a").format(acceptedAt!.toLocal())
+        : 'Previously accepted';
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 14, 20, bottom + 14),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: Color(0xFFEEEEEE))),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.check_circle, color: Color(0xFF4CAF50), size: 20),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'You accepted these terms',
+                style: TextStyle(
+                  color: Color(0xFF1A1A1A),
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+              ),
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Color(0xFF888888),
+                  fontSize: 12,
+                ),
+              ),
+            ],
           ),
         ],
       ),

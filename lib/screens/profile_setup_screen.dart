@@ -19,6 +19,7 @@ class ProfileSetupScreen extends StatefulWidget {
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   int _step = 0; // 0 personal, 1 physical, 2 goals, 3 calculating, 4 review
+  bool _forward = true; // tracks slide direction for AnimatedSwitcher
 
   // Step 0 – Personal
   final _nameCtrl = TextEditingController();
@@ -94,10 +95,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       return;
     }
     if (_step == 2) {
+      _forward = true;
       _calculate();
       return;
     }
-    if (_step < 2) setState(() => _step++);
+    if (_step < 2) setState(() { _forward = true; _step++; });
   }
 
   void _back() {
@@ -107,20 +109,24 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     }
     if (_step == 3 || _step == 4) {
       setState(() {
+        _forward = false;
         _step = 2;
         _calculating = false;
         _calcError = '';
       });
       return;
     }
-    setState(() => _step--);
+    setState(() { _forward = false; _step--; });
   }
 
   Future<void> _calculate() async {
     setState(() {
+      _forward = true;
       _step = 3;
       _calculating = true;
       _calcError = '';
+      _aiTargets = null;
+      _aiExplanation = '';
     });
 
     try {
@@ -151,9 +157,19 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       });
     } catch (e) {
       if (!mounted) return;
+      // AI unavailable — fall through to review with standard keto defaults
+      final defaults = NutritionTargets.defaultTargets;
       setState(() {
+        _aiTargets = defaults;
+        _aiExplanation = '';
+        _calcError = 'AI calculation unavailable — showing standard keto defaults. You can adjust the values below.';
         _calculating = false;
-        _calcError = e.toString();
+        _step = 4;
+        _calCtrl.text = defaults.calories.round().toString();
+        _protCtrl.text = defaults.protein.round().toString();
+        _carbCtrl.text = defaults.carbs.round().toString();
+        _fatCtrl.text = defaults.fat.round().toString();
+        _fibCtrl.text = defaults.fiber.round().toString();
       });
     }
   }
@@ -239,17 +255,27 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
             : null,
       ),
       body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 350),
-        transitionBuilder: (child, anim) => FadeTransition(
-          opacity: anim,
-          child: SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.05, 0),
-              end: Offset.zero,
-            ).animate(anim),
-            child: child,
-          ),
+        duration: const Duration(milliseconds: 380),
+        switchInCurve: Curves.easeInOutCubic,
+        switchOutCurve: Curves.easeInOutCubic,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild,
+          ],
         ),
+        transitionBuilder: (child, anim) {
+          final isIncoming = child.key == ValueKey(_step);
+          final dir = _forward ? 1.0 : -1.0;
+          final begin = isIncoming ? Offset(dir, 0) : Offset(-dir, 0);
+          return SlideTransition(
+            position: Tween<Offset>(begin: begin, end: Offset.zero)
+                .animate(CurvedAnimation(
+                    parent: anim, curve: Curves.easeInOutCubic)),
+            child: child,
+          );
+        },
         child: _buildStep(),
       ),
     );
@@ -302,6 +328,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         return _StepReview(
           key: const ValueKey(4),
           explanation: _aiExplanation,
+          notice: _calcError,
           calCtrl: _calCtrl,
           protCtrl: _protCtrl,
           carbCtrl: _carbCtrl,
@@ -342,7 +369,7 @@ class _StepPersonal extends StatelessWidget {
     return _StepShell(
       title: 'Tell us about\nyourself',
       subtitle: 'Step 1 of 3',
-      emoji: '👤',
+      icon: Icons.person_outline_rounded,
       onNext: onNext,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -485,7 +512,7 @@ class _StepPhysical extends StatelessWidget {
     return _StepShell(
       title: 'Your body\nmeasurements',
       subtitle: 'Step 2 of 3',
-      emoji: '📏',
+      icon: Icons.straighten_rounded,
       onNext: onNext,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +592,7 @@ class _StepGoals extends StatelessWidget {
     return _StepShell(
       title: 'Your keto\ngoals',
       subtitle: 'Step 3 of 3',
-      emoji: '🎯',
+      icon: Icons.flag_outlined,
       onNext: onNext,
       nextLabel: 'Calculate My Plan',
       child: Column(
@@ -756,6 +783,7 @@ class _StepCalculating extends StatelessWidget {
 
 class _StepReview extends StatelessWidget {
   final String explanation;
+  final String notice;
   final TextEditingController calCtrl;
   final TextEditingController protCtrl;
   final TextEditingController carbCtrl;
@@ -766,6 +794,7 @@ class _StepReview extends StatelessWidget {
   const _StepReview({
     super.key,
     required this.explanation,
+    this.notice = '',
     required this.calCtrl,
     required this.protCtrl,
     required this.carbCtrl,
@@ -776,13 +805,14 @@ class _StepReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Header ──────────────────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Row(
             children: [
               Container(
                 width: 48,
@@ -817,79 +847,120 @@ class _StepReview extends StatelessWidget {
               ),
             ],
           ),
+        ),
 
-          if (explanation.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFF4CAF50).withOpacity(0.07),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                    color: const Color(0xFF4CAF50).withOpacity(0.2)),
-              ),
-              child: Text(
-                explanation,
-                style: const TextStyle(
-                  color: Color(0xFF2E7D32),
-                  fontSize: 13,
-                  height: 1.5,
+        // ── Scrollable targets ───────────────────────────────────────
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (notice.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF8E1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFFFCC02)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline,
+                            color: Color(0xFFF57F17), size: 16),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            notice,
+                            style: const TextStyle(
+                              color: Color(0xFF5D4037),
+                              fontSize: 13,
+                              height: 1.5,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else if (explanation.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4CAF50).withOpacity(0.07),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: const Color(0xFF4CAF50).withOpacity(0.2)),
+                    ),
+                    child: Text(
+                      explanation,
+                      style: const TextStyle(
+                        color: Color(0xFF2E7D32),
+                        fontSize: 13,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+
+                const SizedBox(height: 20),
+                const Text(
+                  'Daily Targets',
+                  style: TextStyle(
+                    color: Color(0xFF555555),
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                  ),
                 ),
-              ),
-            ),
-          ],
+                const SizedBox(height: 2),
+                const Text(
+                  'You can adjust these to your preferences.',
+                  style: TextStyle(color: Color(0xFF999999), fontSize: 12),
+                ),
+                const SizedBox(height: 14),
 
-          const SizedBox(height: 24),
-          const Text(
-            'Daily Targets',
-            style: TextStyle(
-              color: Color(0xFF555555),
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              letterSpacing: 0.8,
+                _MacroField(
+                    ctrl: calCtrl,
+                    label: 'Calories',
+                    unit: 'kcal',
+                    icon: Icons.local_fire_department,
+                    color: const Color(0xFF4CAF50)),
+                _MacroField(
+                    ctrl: protCtrl,
+                    label: 'Protein',
+                    unit: 'g',
+                    icon: Icons.fitness_center,
+                    color: const Color(0xFF2196F3)),
+                _MacroField(
+                    ctrl: carbCtrl,
+                    label: 'Net Carbs',
+                    unit: 'g',
+                    icon: Icons.grain,
+                    color: const Color(0xFFFF9800)),
+                _MacroField(
+                    ctrl: fatCtrl,
+                    label: 'Fat',
+                    unit: 'g',
+                    icon: Icons.opacity,
+                    color: const Color(0xFFE91E63)),
+                _MacroField(
+                    ctrl: fibCtrl,
+                    label: 'Fiber',
+                    unit: 'g',
+                    icon: Icons.eco,
+                    color: const Color(0xFF9C27B0)),
+              ],
             ),
           ),
-          const SizedBox(height: 2),
-          const Text(
-            'You can adjust these to your preferences.',
-            style: TextStyle(color: Color(0xFF999999), fontSize: 12),
-          ),
-          const SizedBox(height: 14),
+        ),
 
-          _MacroField(
-              ctrl: calCtrl,
-              label: 'Calories',
-              unit: 'kcal',
-              icon: Icons.local_fire_department,
-              color: const Color(0xFF4CAF50)),
-          _MacroField(
-              ctrl: protCtrl,
-              label: 'Protein',
-              unit: 'g',
-              icon: Icons.fitness_center,
-              color: const Color(0xFF2196F3)),
-          _MacroField(
-              ctrl: carbCtrl,
-              label: 'Net Carbs',
-              unit: 'g',
-              icon: Icons.grain,
-              color: const Color(0xFFFF9800)),
-          _MacroField(
-              ctrl: fatCtrl,
-              label: 'Fat',
-              unit: 'g',
-              icon: Icons.opacity,
-              color: const Color(0xFFE91E63)),
-          _MacroField(
-              ctrl: fibCtrl,
-              label: 'Fiber',
-              unit: 'g',
-              icon: Icons.eco,
-              color: const Color(0xFF9C27B0)),
-
-          const SizedBox(height: 28),
-
-          SizedBox(
+        // ── Pinned save button ───────────────────────────────────────
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 24),
+          child: SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: onSave,
@@ -903,13 +974,12 @@ class _StepReview extends StatelessWidget {
               ),
               child: const Text(
                 'Save & Start Tracking',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold, fontSize: 16),
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -921,7 +991,7 @@ class _StepReview extends StatelessWidget {
 class _StepShell extends StatelessWidget {
   final String title;
   final String subtitle;
-  final String emoji;
+  final IconData icon;
   final Widget child;
   final VoidCallback onNext;
   final String nextLabel;
@@ -929,7 +999,7 @@ class _StepShell extends StatelessWidget {
   const _StepShell({
     required this.title,
     required this.subtitle,
-    required this.emoji,
+    required this.icon,
     required this.child,
     required this.onNext,
     this.nextLabel = 'Continue',
@@ -937,15 +1007,24 @@ class _StepShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 24, 20, 40),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Step header
-          Row(
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ── Step header ──────────────────────────────────────────────
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Row(
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 32)),
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4CAF50).withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: const Color(0xFF4CAF50), size: 24),
+              ),
               const SizedBox(width: 14),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -970,12 +1049,20 @@ class _StepShell extends StatelessWidget {
               ),
             ],
           ),
+        ),
 
-          const SizedBox(height: 28),
-          child,
-          const SizedBox(height: 32),
+        // ── Scrollable content ───────────────────────────────────────
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 28, 20, 16),
+            child: child,
+          ),
+        ),
 
-          SizedBox(
+        // ── Pinned continue button ───────────────────────────────────
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 24),
+          child: SizedBox(
             width: double.infinity,
             child: ElevatedButton(
               onPressed: onNext,
@@ -994,8 +1081,8 @@ class _StepShell extends StatelessWidget {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

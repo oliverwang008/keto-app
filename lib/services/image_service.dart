@@ -14,8 +14,9 @@ class ImageService {
   // ---------------------------------------------------------------------------
 
   /// Pick an image from [source], crop it to a 1:1 square, compress to
-  /// 512×512 JPEG @70 %, save it to the app documents directory and return
-  /// the absolute file path.  Returns null if the user cancels any step.
+  /// 512×512 JPEG @70%, save it to the app documents directory and return
+  /// a **relative** path (e.g. `meal_images/meal_123.jpg`).
+  /// Returns null if the user cancels any step.
   Future<String?> pickCropAndSave(
     BuildContext context,
     ImageSource source,
@@ -23,7 +24,7 @@ class ImageService {
     // Step 1 – pick
     final XFile? picked = await _picker.pickImage(
       source: source,
-      imageQuality: 100, // let image_compress handle quality
+      imageQuality: 100,
     );
     if (picked == null) return null;
 
@@ -31,16 +32,32 @@ class ImageService {
     final CroppedFile? cropped = await _cropToSquare(context, picked.path);
     if (cropped == null) return null;
 
-    // Step 3 – compress & save
+    // Step 3 – compress & save; returns relative path
     final result = await _compressAndSave(cropped.path);
 
-    // Delete the cropped temp file — it sits at full size until removed.
+    // Delete the cropped temp file
     try {
       final tmp = File(cropped.path);
       if (await tmp.exists()) await tmp.delete();
     } catch (_) {}
 
     return result;
+  }
+
+  /// Resolve a stored path (relative or legacy absolute) to an absolute path.
+  Future<String> absolutePath(String storedPath) async {
+    if (p.isAbsolute(storedPath)) return storedPath;
+    final dir = await getApplicationDocumentsDirectory();
+    return p.join(dir.path, storedPath);
+  }
+
+  /// Delete a meal image file. Accepts a relative or absolute path.
+  Future<void> deleteImage(String imagePath) async {
+    final abs = await absolutePath(imagePath);
+    final file = File(abs);
+    if (await file.exists()) {
+      await file.delete();
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -76,6 +93,8 @@ class ImageService {
     );
   }
 
+  /// Compress and save to documents directory.
+  /// Returns a **relative** path: `meal_images/filename.jpg`
   Future<String?> _compressAndSave(String croppedPath) async {
     final dir = await getApplicationDocumentsDirectory();
     final mealImagesDir = Directory(p.join(dir.path, 'meal_images'));
@@ -95,14 +114,7 @@ class ImageService {
       format: CompressFormat.jpeg,
     );
 
-    return result?.path;
-  }
-
-  /// Delete a meal image file from disk.
-  Future<void> deleteImage(String imagePath) async {
-    final file = File(imagePath);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    if (result == null) return null;
+    return p.join('meal_images', filename); // relative path
   }
 }

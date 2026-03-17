@@ -68,14 +68,14 @@ class Nutrition {
 
 class Meal {
   final int? id;
-  final String imagePath;
+  final String? imagePath; // null = no photo attached
   final DateTime mealTime;
   final String description;
   final Nutrition? nutrition;
 
   const Meal({
     this.id,
-    required this.imagePath,
+    this.imagePath,
     required this.mealTime,
     required this.description,
     this.nutrition,
@@ -119,7 +119,7 @@ class Meal {
     }
     return Meal(
       id: map['id'] as int?,
-      imagePath: map['image_path'] as String,
+      imagePath: map['image_path'] as String?,
       mealTime: DateTime.parse(map['meal_time'] as String),
       description: map['description'] as String,
       nutrition: nutrition,

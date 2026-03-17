@@ -45,6 +45,18 @@ class MealProvider extends ChangeNotifier {
     }
   }
 
+  /// Delete image files and clear image paths for meals older than [days] days.
+  Future<void> runStorageCleanup(int days) async {
+    final cutoff = DateTime.now().subtract(Duration(days: days));
+    final paths = await _db.getImagePathsOlderThan(cutoff);
+    for (final path in paths) {
+      await _imageService.deleteImage(path);
+    }
+    await _db.clearImagePathsOlderThan(cutoff);
+    // Reload current view in case affected meals are on screen
+    await loadMealsForDate(_selectedDate);
+  }
+
   Future<void> refreshTargets() async {
     final profile = await _profileService.loadProfile();
     if (profile != null) {
@@ -87,7 +99,7 @@ class MealProvider extends ChangeNotifier {
       final rows = await _db.getMealsForDate(date);
       // Discard stale results if the selected date moved on while we were loading
       if (_isSameDay(date, _selectedDate)) {
-        _meals = rows;
+        _meals = await _resolvePaths(rows);
       }
     } catch (e) {
       debugPrint('Error loading meals: $e');
@@ -100,11 +112,24 @@ class MealProvider extends ChangeNotifier {
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  /// Resolve stored (possibly relative) image paths to absolute paths.
+  Future<List<Meal>> _resolvePaths(List<Meal> meals) async {
+    return Future.wait(meals.map((m) async {
+      if (m.imagePath == null) return m;
+      final abs = await _imageService.absolutePath(m.imagePath!);
+      return m.copyWith(imagePath: abs);
+    }));
+  }
+
   /// Persist [meal] (without nutrition) then trigger a background nutrition
   /// fetch.  Returns the saved [Meal] with its db-assigned id.
   Future<Meal> addMeal(Meal meal) async {
     final id = await _db.insertMeal(meal);
-    final savedMeal = meal.copyWith(id: id);
+    // Resolve to absolute path for in-memory use (DB keeps relative)
+    final absPath = meal.imagePath != null
+        ? await _imageService.absolutePath(meal.imagePath!)
+        : null;
+    final savedMeal = meal.copyWith(id: id, imagePath: absPath);
 
     if (_isSameDay(savedMeal.mealTime, _selectedDate)) {
       _meals = [..._meals, savedMeal]
@@ -112,8 +137,7 @@ class MealProvider extends ChangeNotifier {
       notifyListeners();
     }
 
-    // Fire and forget – caller should call fetchNutrition separately or it is
-    // called automatically here.
+    // Fire and forget – nutrition fetch failure is silent
     unawaited(fetchNutrition(savedMeal));
 
     return savedMeal;
@@ -154,7 +178,9 @@ class MealProvider extends ChangeNotifier {
     if (meal.id == null) return;
 
     await _db.deleteMeal(meal.id!);
-    await _imageService.deleteImage(meal.imagePath);
+    if (meal.imagePath != null) {
+      await _imageService.deleteImage(meal.imagePath!);
+    }
 
     _meals = _meals.where((m) => m.id != meal.id).toList();
     notifyListeners();
