@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../services/user_profile_service.dart';
+import 'privacy_policy_screen.dart';
 import 'onboarding_screen.dart';
 import 'home_screen.dart';
 
@@ -59,6 +60,7 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _init() async {
     final svc = UserProfileService();
     final profile = await svc.loadProfile();
+    final privacyAccepted = await svc.hasAcceptedPrivacy();
     final isFirst = await svc.isFirstLaunch();
 
     if (mounted) {
@@ -75,10 +77,22 @@ class _SplashScreenState extends State<SplashScreen>
     await Future.delayed(const Duration(milliseconds: 2600));
     if (!mounted) return;
 
+    // Routing priority:
+    //  1. Privacy not yet accepted → PrivacyPolicyScreen (gates everything)
+    //  2. First launch (privacy already accepted) → OnboardingScreen
+    //  3. Returning user → HomeScreen
+    final Widget destination;
+    if (!privacyAccepted) {
+      destination = PrivacyPolicyScreen(isFirstLaunch: isFirst);
+    } else if (isFirst) {
+      destination = const OnboardingScreen();
+    } else {
+      destination = const HomeScreen();
+    }
+
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) =>
-            isFirst ? const OnboardingScreen() : const HomeScreen(),
+        pageBuilder: (_, __, ___) => destination,
         transitionsBuilder: (_, anim, __, child) =>
             FadeTransition(opacity: anim, child: child),
         transitionDuration: const Duration(milliseconds: 500),

@@ -7,6 +7,7 @@ class UserProfileService {
   UserProfileService._internal();
 
   // Keys
+  static const _kPrivacyAccepted = 'privacy_accepted';
   static const _kFirstLaunch = 'is_first_launch';
   static const _kProfileSet = 'is_profile_set';
   static const _kName = 'profile_name';
@@ -22,6 +23,16 @@ class UserProfileService {
   static const _kFat = 'nutrition_fat';
   static const _kFiber = 'nutrition_fiber';
   static const _kExplanation = 'nutrition_explanation';
+
+  Future<bool> hasAcceptedPrivacy() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kPrivacyAccepted) ?? false;
+  }
+
+  Future<void> markPrivacyAccepted() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kPrivacyAccepted, true);
+  }
 
   Future<bool> isFirstLaunch() async {
     final prefs = await SharedPreferences.getInstance();

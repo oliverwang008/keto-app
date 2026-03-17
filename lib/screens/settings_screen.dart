@@ -5,6 +5,7 @@ import '../models/user_profile.dart';
 import '../providers/meal_provider.dart';
 import '../services/user_profile_service.dart';
 import 'profile_setup_screen.dart';
+import 'privacy_policy_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -90,6 +91,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   const SizedBox(height: 24),
                 ],
+
+                // ── Legal ────────────────────────────────────────────────────
+                _SectionHeader('Legal'),
+                const SizedBox(height: 12),
+                _ActionTile(
+                  icon: Icons.shield_outlined,
+                  label: 'Privacy Policy',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const PrivacyPolicyScreen(isFirstLaunch: false),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
 
                 // ── About ─────────────────────────────────────────────────────
                 _SectionHeader('About'),
