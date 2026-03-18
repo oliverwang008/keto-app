@@ -233,7 +233,7 @@ class _MacroCard extends StatelessWidget {
               icon: Icons.fitness_center,
             ),
             MacroProgressBar(
-              label: 'Carbs',
+              label: 'Net Carbs',
               value: totals.carbs,
               target: targets.carbs,
               color: const Color(0xFFFF9800),

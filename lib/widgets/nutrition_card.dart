@@ -83,7 +83,7 @@ class NutritionCard extends StatelessWidget {
                 icon: Icons.fitness_center,
               ),
               _MacroChip(
-                label: 'Carbs',
+                label: 'Net Carbs',
                 value: nutrition.carbs,
                 unit: 'g',
                 color: const Color(0xFFFF9800),

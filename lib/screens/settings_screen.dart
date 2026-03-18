@@ -160,12 +160,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   subtitle:
                       'Powered by Claude via a secure cloud backend. No API key required.',
                 ),
-                _InfoTile(
-                  icon: Icons.location_on_outlined,
-                  title: 'Server Region',
-                  subtitle:
-                      'Singapore (asia-southeast1) — Google Cloud Run',
-                ),
               ],
             ),
     );
@@ -680,7 +674,7 @@ class _StorageRetentionCard extends StatelessWidget {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'Keep images & descriptions for',
+                  'Keep Images for',
                   style: TextStyle(
                     color: Color(0xFF1A1A1A),
                     fontSize: 14,

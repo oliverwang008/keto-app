@@ -389,7 +389,7 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   TextField(
                     controller: descController,
                     minLines: 6,
-                    maxLines: 10,
+                    maxLines: 6,
                     style: const TextStyle(color: Color(0xFF1A1A1A)),
                     decoration: InputDecoration(
                       filled: true,

@@ -303,7 +303,7 @@ class _PolicyBody extends StatelessWidget {
         _Section(
           title: '2. Licence Grant',
           body:
-              'OliTech Pty Ltd grants you a personal, non-exclusive, non-transferable, '
+              'OliTech AI Pty Ltd grants you a personal, non-exclusive, non-transferable, '
               'revocable licence to use the App on devices you own or control, '
               'solely for your personal, non-commercial purposes.',
         ),
@@ -330,7 +330,7 @@ class _PolicyBody extends StatelessWidget {
           title: '5. Intellectual Property',
           body:
               'All content, design, code, trademarks, and materials in the App '
-              'are owned by or licenced to OliTech Pty Ltd and are protected by '
+              'are owned by or licenced to OliTech AI Pty Ltd and are protected by '
               'applicable intellectual property laws. You may not copy, '
               'reproduce, or create derivative works without our express '
               'written permission.',
@@ -342,7 +342,7 @@ class _PolicyBody extends StatelessWidget {
               'of any kind, express or implied, including fitness for a '
               'particular purpose. We do not warrant that the App will be '
               'uninterrupted, error-free, or that results will be accurate.\n\n'
-              'To the maximum extent permitted by law, OliTech Pty Ltd shall not be '
+              'To the maximum extent permitted by law, OliTech AI Pty Ltd shall not be '
               'liable for any indirect, incidental, special, or consequential '
               'damages arising from your use of the App.',
         ),
@@ -361,7 +361,7 @@ class _PolicyBody extends StatelessWidget {
         _Section(
           title: '8. Who We Are',
           body:
-              'KetoDiary is developed and operated by OliTech Pty Ltd. This Privacy '
+              'KetoDiary is developed and operated by OliTech AI Pty Ltd. This Privacy '
               'Policy describes how we handle your information when you use '
               'the App on your mobile device.',
         ),
@@ -391,8 +391,7 @@ class _PolicyBody extends StatelessWidget {
           body:
               '• AI meal photo analysis: When you add a meal photo and request '
               'AI analysis, the image is securely transmitted (TLS/HTTPS) to '
-              'our cloud backend — hosted on Google Cloud Run in the Singapore '
-              '(asia-southeast1) region. The AI generates a text description '
+              'our cloud backend. The AI generates a text description '
               'and the image is immediately discarded from the server. Neither '
               'the image nor the description is stored on our infrastructure.\n\n'
               '• AI nutrition estimation: When you request nutrition data, only '
@@ -439,10 +438,9 @@ class _PolicyBody extends StatelessWidget {
               'monitoring, after which they are deleted. Your personal profile '
               'is never sent to Anthropic. For full details, see '
               'anthropic.com/privacy.\n\n'
-              '• Google Cloud Run: Our API is hosted on Google Cloud Platform '
-              'in the Singapore region. Google may process request metadata '
-              'per the Google Cloud Privacy Notice '
-              '(cloud.google.com/terms/cloud-privacy-notice).\n\n'
+              '• Google Cloud Run: Our API is hosted on Google Cloud Platform. '
+              'Google may process request metadata per the Google Cloud '
+              'Privacy Notice (cloud.google.com/terms/cloud-privacy-notice).\n\n'
               'We do not integrate any advertising networks, analytics SDKs, '
               'crash-reporting tools, or social media trackers.',
         ),
@@ -493,7 +491,7 @@ class _PolicyBody extends StatelessWidget {
           body:
               'If you have any questions, concerns, or requests regarding these '
               'Terms or the data we process, please contact us:\n\n'
-              'OliTech Pty Ltd — KetoDiary Support\n'
+              'OliTech AI Pty Ltd — KetoDiary Support\n'
               'Email: support@olitech.org\n\n'
               'We aim to respond to all enquiries within 5 business days.',
         ),

@@ -130,7 +130,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
               TextFormField(
                 controller: _descriptionController,
                 style: const TextStyle(color: Color(0xFF1A1A1A)),
-                maxLines: 4,
+                minLines: 6,
+                maxLines: 6,
                 decoration: InputDecoration(
                   hintText:
                       'e.g. Grilled chicken breast with steamed broccoli…',
