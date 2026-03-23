@@ -6,6 +6,7 @@ import '../providers/meal_provider.dart';
 import '../services/user_profile_service.dart';
 import 'profile_setup_screen.dart';
 import 'privacy_policy_screen.dart';
+// import 'purchase_screen.dart'; // HIDDEN: purchase screen disabled
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -123,6 +124,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
+
+                // ── Pro upgrade (HIDDEN: purchase screen disabled) ────────────
+                // _SectionHeader('Subscription'),
+                // const SizedBox(height: 12),
+                // _ActionTile(
+                //   icon: Icons.star_outline_rounded,
+                //   label: 'Upgrade to Pro',
+                //   onTap: () => Navigator.push(
+                //     context,
+                //     MaterialPageRoute(
+                //       builder: (_) => const PurchaseScreen(),
+                //     ),
+                //   ),
+                // ),
+                // const SizedBox(height: 24),
 
                 // ── Legal ────────────────────────────────────────────────────
                 _SectionHeader('Legal'),

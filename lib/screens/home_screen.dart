@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/meal.dart';
+import '../models/user_profile.dart';
 import '../providers/meal_provider.dart';
+import '../services/api_service.dart';
 import 'gallery_screen.dart';
 import 'dashboard_screen.dart';
 import 'settings_screen.dart';
@@ -49,6 +53,19 @@ class _HomeScreenState extends State<HomeScreen> {
       _displayDate = DateTime(candidate.year, candidate.month, candidate.day);
     });
     context.read<MealProvider>().setSelectedDate(_displayDate);
+  }
+
+  void _showSuggestionSheet(BuildContext context) {
+    final provider = context.read<MealProvider>();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SuggestionSheet(
+        consumed: provider.dailyTotals,
+        targets: provider.dailyTargets,
+      ),
+    );
   }
 
   Future<void> _pickDate(BuildContext ctx) async {
@@ -248,6 +265,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+      floatingActionButton: _currentIndex == 1
+          ? FloatingActionButton.extended(
+              onPressed: () => _showSuggestionSheet(context),
+              backgroundColor: const Color(0xFF4CAF50),
+              foregroundColor: Colors.white,
+              icon: const Icon(Icons.auto_awesome),
+              label: const Text(
+                'Suggest Meal',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            )
+          : null,
       bottomNavigationBar: NavigationBar(
         backgroundColor: Colors.white,
         indicatorColor: const Color(0xFF4CAF50).withValues(alpha: 0.15),
@@ -271,6 +300,255 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Meal suggestion bottom sheet
+// ─────────────────────────────────────────────────────────────────────────────
+
+class _SuggestionSheet extends StatefulWidget {
+  final Nutrition consumed;
+  final NutritionTargets targets;
+
+  const _SuggestionSheet({required this.consumed, required this.targets});
+
+  @override
+  State<_SuggestionSheet> createState() => _SuggestionSheetState();
+}
+
+class _SuggestionSheetState extends State<_SuggestionSheet> {
+  String? _suggestion;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    try {
+      final result = await ApiService().getMealSuggestion(
+        consumed: widget.consumed,
+        targets: widget.targets,
+      );
+      if (mounted) setState(() { _suggestion = result; _loading = false; });
+    } on RateLimitException {
+      if (mounted) setState(() {
+        _error = 'You\'ve reached the daily AI request limit. Please try again later.';
+        _loading = false;
+      });
+    } on TimeoutException {
+      if (mounted) setState(() {
+        _error = 'Request timed out. Please try again.';
+        _loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _error = 'Could not get a suggestion right now. Please try again.';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.6,
+      minChildSize: 0.4,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (_, scrollController) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(top: 12, bottom: 4),
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFDDDDDD),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                controller: scrollController,
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4CAF50).withValues(alpha: 0.12),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.auto_awesome,
+                            color: Color(0xFF4CAF50), size: 19),
+                      ),
+                      const SizedBox(width: 10),
+                      const Expanded(
+                        child: Text(
+                          'Meal Suggestion',
+                          style: TextStyle(
+                            color: Color(0xFF1A1A1A),
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  _RemainingNutritionBar(
+                      consumed: widget.consumed, targets: widget.targets),
+                  const SizedBox(height: 20),
+                  if (_loading)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 32),
+                      child: Column(
+                        children: [
+                          CircularProgressIndicator(color: Color(0xFF4CAF50)),
+                          SizedBox(height: 14),
+                          Text(
+                            'Finding the best meal for you…',
+                            style: TextStyle(
+                                color: Color(0xFF888888), fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_error != null)
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.error_outline,
+                              color: Colors.redAccent, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _error!,
+                              style: const TextStyle(
+                                  color: Colors.redAccent,
+                                  fontSize: 13,
+                                  height: 1.4),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4CAF50).withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                            color: const Color(0xFF4CAF50).withValues(alpha: 0.2)),
+                      ),
+                      child: Text(
+                        _suggestion!,
+                        style: const TextStyle(
+                          color: Color(0xFF2E2E2E),
+                          fontSize: 14,
+                          height: 1.65,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RemainingNutritionBar extends StatelessWidget {
+  final Nutrition consumed;
+  final NutritionTargets targets;
+
+  const _RemainingNutritionBar({required this.consumed, required this.targets});
+
+  @override
+  Widget build(BuildContext context) {
+    final remCal =
+        (targets.calories - consumed.calories).clamp(0.0, double.infinity);
+    final remProt =
+        (targets.protein - consumed.protein).clamp(0.0, double.infinity);
+    final remCarb =
+        (targets.carbs - consumed.carbs).clamp(0.0, double.infinity);
+    final remFat =
+        (targets.fat - consumed.fat).clamp(0.0, double.infinity);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF5F7FA),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'REMAINING TODAY',
+            style: TextStyle(
+              color: Color(0xFFAAAAAA),
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _RemStat('${remCal.round()}', 'kcal', const Color(0xFF4CAF50)),
+              _RemStat('${remProt.round()}g', 'Protein', const Color(0xFF2196F3)),
+              _RemStat('${remCarb.round()}g', 'Carbs', const Color(0xFFFF9800)),
+              _RemStat('${remFat.round()}g', 'Fat', const Color(0xFFE91E63)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RemStat extends StatelessWidget {
+  final String value;
+  final String label;
+  final Color color;
+
+  const _RemStat(this.value, this.label, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(value,
+            style: TextStyle(
+                color: color, fontWeight: FontWeight.bold, fontSize: 14)),
+        const SizedBox(height: 2),
+        Text(label,
+            style:
+                const TextStyle(color: Color(0xFFAAAAAA), fontSize: 10)),
+      ],
     );
   }
 }

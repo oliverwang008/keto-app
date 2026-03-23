@@ -9,6 +9,8 @@ import '../models/meal.dart';
 import '../providers/meal_provider.dart';
 import '../services/image_service.dart';
 import '../services/api_service.dart';
+import '../services/database_service.dart';
+import 'package:in_app_review/in_app_review.dart';
 
 class AddMealScreen extends StatefulWidget {
   final DateTime selectedDate;
@@ -85,7 +87,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
               // ── Description ──────────────────────────────────────────────
               Row(
                 children: [
-                  const _SectionLabel(label: 'Description'),
+                  const _SectionLabel(label: 'Description (feel free to edit)'),
                   const Spacer(),
                   if (_imageAbsPath != null)
                     GestureDetector(
@@ -255,6 +257,8 @@ class _AddMealScreenState extends State<AddMealScreen> {
       if (mounted) {
         _descriptionController.text = description;
       }
+    } on RateLimitException {
+      if (mounted) _showRateLimitDialog();
     } on TimeoutException catch (_) {
       if (mounted) _showAiUnavailableDialog();
     } catch (_) {
@@ -262,6 +266,44 @@ class _AddMealScreenState extends State<AddMealScreen> {
     } finally {
       if (mounted) setState(() => _isDescribing = false);
     }
+  }
+
+  void _showRateLimitDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Too Many Requests',
+          style: TextStyle(
+            color: Color(0xFF1A1A1A),
+            fontWeight: FontWeight.bold,
+            fontSize: 17,
+          ),
+        ),
+        content: const Text(
+          'You\'ve reached the limit of 200 AI requests in 24 hours. Please try again later.',
+          style: TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.4),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(ctx),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4CAF50),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10)),
+              ),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showAiUnavailableDialog() {
@@ -381,6 +423,15 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
       final provider = context.read<MealProvider>();
       await provider.addMeal(meal);
+
+      // Request App Store review after the user's very first meal
+      final totalMeals = await DatabaseService().getTotalMealCount();
+      if (totalMeals == 1) {
+        final inAppReview = InAppReview.instance;
+        if (await inAppReview.isAvailable()) {
+          await inAppReview.requestReview();
+        }
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
