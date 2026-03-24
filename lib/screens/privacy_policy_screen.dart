@@ -317,14 +317,23 @@ class _PolicyBody extends StatelessWidget {
               '• Resell or sublicence the App or its outputs.',
         ),
         _Section(
-          title: '4. AI-Generated Content',
+          title: '4. AI-Generated Content & Cited Sources',
           body:
               'The App uses artificial intelligence to analyse meal photos and '
-              'estimate nutritional content. AI outputs are approximate and for '
-              'informational purposes only. They are not a substitute for advice '
-              'from a qualified dietitian, nutritionist, or medical professional. '
-              'You are solely responsible for any dietary decisions you make '
-              'based on information provided by the App.',
+              'estimate nutritional content. Personalised daily nutrition targets '
+              'are calculated using the Mifflin-St Jeor BMR equation with standard '
+              'TDEE activity multipliers, and macro ratios are drawn from '
+              'peer-reviewed, publicly available literature specific to your stated '
+              'keto goal (e.g. StatPearls: Ketogenic Diet — '
+              'ncbi.nlm.nih.gov/books/NBK537084, Volek et al. for athletic '
+              'performance, Johns Hopkins Medicine for therapeutic use). The exact '
+              'source cited for your profile\'s calculation is shown as a tappable '
+              'link in Settings › Daily Nutrition Targets.\n\n'
+              'All AI outputs are approximate and for informational purposes only. '
+              'They are not a substitute for advice from a qualified dietitian, '
+              'nutritionist, or medical professional. You are solely responsible '
+              'for any dietary decisions you make based on information provided '
+              'by the App.',
         ),
         _Section(
           title: '5. Intellectual Property',
@@ -487,7 +496,20 @@ class _PolicyBody extends StatelessWidget {
               'contact us and we will promptly address the issue.',
         ),
         _Section(
-          title: '16. Contact Us',
+          title: '16. AI Request Limits',
+          body:
+              'To ensure fair access and service stability, each user is limited '
+              'to 200 AI-powered requests (meal description, nutrition analysis, '
+              'or profile calculation) within any rolling 24-hour period. '
+              'If this limit is reached, a message will appear and further AI '
+              'requests will be blocked until the 24-hour window resets.\n\n'
+              'Request timestamps used to enforce this limit are stored locally '
+              'on your device. Log entries older than 72 hours are automatically '
+              'deleted from your device storage to minimise space usage. '
+              'No request metadata is transmitted to or stored on our servers.',
+        ),
+        _Section(
+          title: '17. Contact Us',
           body:
               'If you have any questions, concerns, or requests regarding these '
               'Terms or the data we process, please contact us:\n\n'

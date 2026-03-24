@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/user_profile.dart';
 import '../providers/meal_provider.dart';
 import '../services/user_profile_service.dart';
@@ -86,6 +87,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _NutritionTargetsCard(
                     targets: _profile!.targets,
                     explanation: _profile!.aiExplanation,
+                    sourceUrl: _profile!.sourceUrl,
                     onSave: (targets) async {
                       final updated = _profile!.copyWith(targets: targets);
                       await UserProfileService().saveProfile(updated);
@@ -329,11 +331,13 @@ class _ProfileStat extends StatelessWidget {
 class _NutritionTargetsCard extends StatefulWidget {
   final NutritionTargets targets;
   final String explanation;
+  final String sourceUrl;
   final Future<void> Function(NutritionTargets) onSave;
 
   const _NutritionTargetsCard({
     required this.targets,
     required this.explanation,
+    required this.sourceUrl,
     required this.onSave,
   });
 
@@ -424,6 +428,46 @@ class _NutritionTargetsCardState extends State<_NutritionTargetsCard> {
                         fontSize: 12,
                         height: 1.5,
                       ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+
+          // Source citation link
+          if (widget.sourceUrl.isNotEmpty && !_editing) ...[
+            GestureDetector(
+              onTap: () => launchUrl(
+                Uri.parse(widget.sourceUrl),
+                mode: LaunchMode.externalApplication,
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.open_in_new,
+                      size: 12, color: Color(0xFF4CAF50)),
+                  const SizedBox(width: 5),
+                  const Text(
+                    'View source',
+                    style: TextStyle(
+                      color: Color(0xFF4CAF50),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      decoration: TextDecoration.underline,
+                      decorationColor: Color(0xFF4CAF50),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      '(${widget.sourceUrl})',
+                      style: const TextStyle(
+                        color: Color(0xFFAAAAAA),
+                        fontSize: 10,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
                 ],

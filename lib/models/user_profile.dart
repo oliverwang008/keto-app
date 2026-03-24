@@ -59,6 +59,7 @@ class UserProfile {
   final String ketoPurpose;   // see kKetoPurposes
   final NutritionTargets targets;
   final String aiExplanation; // AI rationale for the targets
+  final String sourceUrl;     // public source cited for this calculation
 
   const UserProfile({
     required this.name,
@@ -70,6 +71,7 @@ class UserProfile {
     required this.ketoPurpose,
     required this.targets,
     this.aiExplanation = '',
+    this.sourceUrl = '',
   });
 
   UserProfile copyWith({
@@ -82,6 +84,7 @@ class UserProfile {
     String? ketoPurpose,
     NutritionTargets? targets,
     String? aiExplanation,
+    String? sourceUrl,
   }) {
     return UserProfile(
       name: name ?? this.name,
@@ -93,6 +96,7 @@ class UserProfile {
       ketoPurpose: ketoPurpose ?? this.ketoPurpose,
       targets: targets ?? this.targets,
       aiExplanation: aiExplanation ?? this.aiExplanation,
+      sourceUrl: sourceUrl ?? this.sourceUrl,
     );
   }
 }

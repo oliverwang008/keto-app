@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import '../services/user_profile_service.dart';
 import '../providers/meal_provider.dart';
 import 'home_screen.dart';
+// import 'purchase_screen.dart'; // HIDDEN: purchase screen disabled
 
 class ProfileSetupScreen extends StatefulWidget {
   /// When [isEditing] is true the screen is opened from Settings to update
@@ -41,6 +42,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String _calcError = '';
   NutritionTargets? _aiTargets;
   String _aiExplanation = '';
+  String _aiSourceUrl = '';
   // Editable copies of AI targets
   late TextEditingController _calCtrl,
       _protCtrl,
@@ -142,11 +144,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       final targets = NutritionTargets.fromJson(data);
       final explanation = data['explanation'] as String? ?? '';
+      final sourceUrl = data['source_url'] as String? ?? '';
 
       if (!mounted) return;
       setState(() {
         _aiTargets = targets;
         _aiExplanation = explanation;
+        _aiSourceUrl = sourceUrl;
         _calculating = false;
         _step = 4;
         _calCtrl.text = targets.calories.round().toString();
@@ -162,6 +166,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       setState(() {
         _aiTargets = defaults;
         _aiExplanation = '';
+        _aiSourceUrl = '';
         _calcError = 'AI calculation unavailable — showing standard keto defaults. You can adjust the values below.';
         _calculating = false;
         _step = 4;
@@ -193,6 +198,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       ketoPurpose: _purpose,
       targets: targets,
       aiExplanation: _aiExplanation,
+      sourceUrl: _aiSourceUrl,
     );
 
     final svc = UserProfileService();
@@ -205,7 +211,12 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (widget.isEditing) {
       Navigator.pop(context);
     } else {
-      Navigator.of(context).pushAndRemoveUntil(
+      // Navigate to HomeScreen (clear the back-stack), then immediately push
+      // the paywall on top. We must NOT await pushAndRemoveUntil here —
+      // awaiting it would block until HomeScreen is popped (i.e. forever),
+      // so the paywall push would never run.
+      final nav = Navigator.of(context);
+      nav.pushAndRemoveUntil(
         PageRouteBuilder(
           pageBuilder: (_, __, ___) => const HomeScreen(),
           transitionsBuilder: (_, anim, __, child) =>
@@ -214,6 +225,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         ),
         (_) => false,
       );
+      // HIDDEN: purchase screen disabled — paywall on first launch removed.
+      // WidgetsBinding.instance.addPostFrameCallback((_) {
+      //   if (!mounted) return;
+      //   nav.push(MaterialPageRoute(
+      //     builder: (_) => const PurchaseScreen(isDismissible: true),
+      //     fullscreenDialog: true,
+      //   ));
+      // });
     }
   }
 
