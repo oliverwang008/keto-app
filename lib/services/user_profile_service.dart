@@ -25,6 +25,7 @@ class UserProfileService {
   static const _kFiber = 'nutrition_fiber';
   static const _kExplanation = 'nutrition_explanation';
   static const _kSourceUrl = 'nutrition_source_url';
+  static const _kUnitSystem = 'unit_system';
   static const _kStorageRetentionDays = 'storage_retention_days';
 
   Future<int> getStorageRetentionDays() async {
@@ -95,6 +96,7 @@ class UserProfileService {
       ),
       aiExplanation: prefs.getString(_kExplanation) ?? '',
       sourceUrl: prefs.getString(_kSourceUrl) ?? '',
+      unitSystem: prefs.getString(_kUnitSystem) ?? 'metric',
     );
   }
 
@@ -111,6 +113,7 @@ class UserProfileService {
     await _saveTargets(profile.targets, prefs);
     await prefs.setString(_kExplanation, profile.aiExplanation);
     await prefs.setString(_kSourceUrl, profile.sourceUrl);
+    await prefs.setString(_kUnitSystem, profile.unitSystem);
   }
 
   Future<NutritionTargets?> loadTargets() async {

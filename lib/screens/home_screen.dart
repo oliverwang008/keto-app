@@ -6,6 +6,7 @@ import '../models/meal.dart';
 import '../models/user_profile.dart';
 import '../providers/meal_provider.dart';
 import '../services/api_service.dart';
+import '../services/user_profile_service.dart';
 import 'gallery_screen.dart';
 import 'dashboard_screen.dart';
 import 'settings_screen.dart';
@@ -55,8 +56,11 @@ class _HomeScreenState extends State<HomeScreen> {
     context.read<MealProvider>().setSelectedDate(_displayDate);
   }
 
-  void _showSuggestionSheet(BuildContext context) {
+  Future<void> _showSuggestionSheet(BuildContext context) async {
     final provider = context.read<MealProvider>();
+    final profile = await UserProfileService().loadProfile();
+    final unitSystem = profile?.unitSystem ?? 'metric';
+    if (!mounted) return;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -64,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (_) => _SuggestionSheet(
         consumed: provider.dailyTotals,
         targets: provider.dailyTargets,
+        unitSystem: unitSystem,
       ),
     );
   }
@@ -311,8 +316,13 @@ class _HomeScreenState extends State<HomeScreen> {
 class _SuggestionSheet extends StatefulWidget {
   final Nutrition consumed;
   final NutritionTargets targets;
+  final String unitSystem;
 
-  const _SuggestionSheet({required this.consumed, required this.targets});
+  const _SuggestionSheet({
+    required this.consumed,
+    required this.targets,
+    required this.unitSystem,
+  });
 
   @override
   State<_SuggestionSheet> createState() => _SuggestionSheetState();
@@ -334,6 +344,7 @@ class _SuggestionSheetState extends State<_SuggestionSheet> {
       final result = await ApiService().getMealSuggestion(
         consumed: widget.consumed,
         targets: widget.targets,
+        unitSystem: widget.unitSystem,
       );
       if (mounted) setState(() { _suggestion = result; _loading = false; });
     } on RateLimitException {

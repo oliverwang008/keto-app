@@ -60,6 +60,7 @@ class UserProfile {
   final NutritionTargets targets;
   final String aiExplanation; // AI rationale for the targets
   final String sourceUrl;     // public source cited for this calculation
+  final String unitSystem;    // "metric" (grams) | "imperial" (oz/cups)
 
   const UserProfile({
     required this.name,
@@ -72,6 +73,7 @@ class UserProfile {
     required this.targets,
     this.aiExplanation = '',
     this.sourceUrl = '',
+    this.unitSystem = 'metric',
   });
 
   UserProfile copyWith({
@@ -85,6 +87,7 @@ class UserProfile {
     NutritionTargets? targets,
     String? aiExplanation,
     String? sourceUrl,
+    String? unitSystem,
   }) {
     return UserProfile(
       name: name ?? this.name,
@@ -97,6 +100,7 @@ class UserProfile {
       targets: targets ?? this.targets,
       aiExplanation: aiExplanation ?? this.aiExplanation,
       sourceUrl: sourceUrl ?? this.sourceUrl,
+      unitSystem: unitSystem ?? this.unitSystem,
     );
   }
 }

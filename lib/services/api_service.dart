@@ -87,6 +87,7 @@ class ApiService {
   Future<String> getMealSuggestion({
     required Nutrition consumed,
     required NutritionTargets targets,
+    String unitSystem = 'metric',
   }) async {
     await _checkRateLimit();
     final response = await http
@@ -108,6 +109,7 @@ class ApiService {
               'fat': targets.fat,
               'fiber': targets.fiber,
             },
+            'unit_system': unitSystem,
           }),
         )
         .timeout(const Duration(seconds: 45));

@@ -36,6 +36,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   // Step 2 – Goals
   String _activity = kActivityLevels[1];
   String _purpose = kKetoPurposes[0];
+  String _unitSystem = 'metric'; // auto-detected from locale, overridden on edit
 
   // Step 3/4 – Results
   bool _calculating = false;
@@ -59,6 +60,11 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     _fatCtrl = TextEditingController();
     _fibCtrl = TextEditingController();
 
+    // Auto-detect unit system from device locale (US → imperial, else metric)
+    final countryCode =
+        WidgetsBinding.instance.platformDispatcher.locale.countryCode;
+    _unitSystem = (countryCode == 'US') ? 'imperial' : 'metric';
+
     if (widget.isEditing) _loadExistingProfile();
   }
 
@@ -73,6 +79,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       _weightKg = profile.weightKg;
       _activity = profile.activityLevel;
       _purpose = profile.ketoPurpose;
+      _unitSystem = profile.unitSystem;
     });
   }
 
@@ -199,6 +206,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
       targets: targets,
       aiExplanation: _aiExplanation,
       sourceUrl: _aiSourceUrl,
+      unitSystem: _unitSystem,
     );
 
     final svc = UserProfileService();
@@ -332,8 +340,10 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           key: const ValueKey(2),
           activity: _activity,
           purpose: _purpose,
+          unitSystem: _unitSystem,
           onActivityChanged: (v) => setState(() => _activity = v),
           onPurposeChanged: (v) => setState(() => _purpose = v),
+          onUnitSystemChanged: (v) => setState(() => _unitSystem = v),
           onNext: _next,
         );
       case 3:
@@ -593,16 +603,20 @@ class _StepPhysical extends StatelessWidget {
 class _StepGoals extends StatelessWidget {
   final String activity;
   final String purpose;
+  final String unitSystem;
   final ValueChanged<String> onActivityChanged;
   final ValueChanged<String> onPurposeChanged;
+  final ValueChanged<String> onUnitSystemChanged;
   final VoidCallback onNext;
 
   const _StepGoals({
     super.key,
     required this.activity,
     required this.purpose,
+    required this.unitSystem,
     required this.onActivityChanged,
     required this.onPurposeChanged,
+    required this.onUnitSystemChanged,
     required this.onNext,
   });
 
@@ -695,7 +709,101 @@ class _StepGoals extends StatelessWidget {
               ),
             ),
           ),
+
+          const SizedBox(height: 20),
+          _Label('Measurement Units'),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              _UnitChip(
+                label: 'Metric',
+                sublabel: 'grams / ml',
+                icon: Icons.straighten,
+                selected: unitSystem == 'metric',
+                onTap: () => onUnitSystemChanged('metric'),
+              ),
+              const SizedBox(width: 10),
+              _UnitChip(
+                label: 'Imperial',
+                sublabel: 'oz / cups',
+                icon: Icons.local_cafe_outlined,
+                selected: unitSystem == 'imperial',
+                onTap: () => onUnitSystemChanged('imperial'),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+}
+
+class _UnitChip extends StatelessWidget {
+  final String label;
+  final String sublabel;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _UnitChip({
+    required this.label,
+    required this.sublabel,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+          decoration: BoxDecoration(
+            color: selected
+                ? const Color(0xFF4CAF50).withOpacity(0.1)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF4CAF50)
+                  : const Color(0xFFE8E8E8),
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Icon(icon,
+                  size: 18,
+                  color: selected
+                      ? const Color(0xFF4CAF50)
+                      : const Color(0xFFAAAAAA)),
+              const SizedBox(width: 8),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: selected
+                          ? const Color(0xFF2E7D32)
+                          : const Color(0xFF1A1A1A),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    sublabel,
+                    style: const TextStyle(
+                        color: Color(0xFFAAAAAA), fontSize: 11),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
