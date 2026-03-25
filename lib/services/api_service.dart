@@ -21,7 +21,7 @@ class ApiService {
   }
 
   /// Sends a JPEG file to the backend and returns a one-paragraph description.
-  Future<String> describeImage(String imagePath) async {
+  Future<String> describeImage(String imagePath, {String unitSystem = 'metric'}) async {
     await _checkRateLimit();
     final bytes = await File(imagePath).readAsBytes();
     final base64Image = base64Encode(bytes);
@@ -30,7 +30,7 @@ class ApiService {
         .post(
           Uri.parse('$_baseUrl/describe'),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'image_base64': base64Image}),
+          body: jsonEncode({'image_base64': base64Image, 'unit_system': unitSystem}),
         )
         .timeout(const Duration(seconds: 45));
 

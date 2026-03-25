@@ -10,6 +10,7 @@ import '../providers/meal_provider.dart';
 import '../services/image_service.dart';
 import '../services/api_service.dart';
 import '../services/database_service.dart';
+import '../services/user_profile_service.dart';
 import 'package:in_app_review/in_app_review.dart';
 
 class AddMealScreen extends StatefulWidget {
@@ -253,7 +254,9 @@ class _AddMealScreenState extends State<AddMealScreen> {
     if (_imageAbsPath == null) return;
     setState(() => _isDescribing = true);
     try {
-      final description = await _apiService.describeImage(_imageAbsPath!);
+      final profile = await UserProfileService().loadProfile();
+      final unitSystem = profile?.unitSystem ?? 'metric';
+      final description = await _apiService.describeImage(_imageAbsPath!, unitSystem: unitSystem);
       if (mounted) {
         _descriptionController.text = description;
       }
