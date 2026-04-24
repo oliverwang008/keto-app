@@ -15,7 +15,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   static const _pages = [
     _PageData(
       imagePath: 'assets/images/onboarding_1.png',
-      title: 'Your Keto\nJourney Starts Here',
+      title: 'Your Nutrition\nJourney Starts Here',
       subtitle:
           'Track meals, decode nutrition, and reach your health goals — powered by AI.',
     ),

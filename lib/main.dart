@@ -5,18 +5,18 @@ import 'screens/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const KetoDiaryApp());
+  runApp(const BiteWiseApp());
 }
 
-class KetoDiaryApp extends StatelessWidget {
-  const KetoDiaryApp({super.key});
+class BiteWiseApp extends StatelessWidget {
+  const BiteWiseApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => MealProvider(),
       child: MaterialApp(
-        title: 'KetoDiary',
+        title: 'BiteWise',
         debugShowCheckedModeBanner: false,
         themeMode: ThemeMode.light,
         theme: _buildLightTheme(),

@@ -91,6 +91,13 @@ class DatabaseService {
     return rows.map(Meal.fromMap).toList();
   }
 
+  /// Returns the total number of meals ever saved across all dates.
+  Future<int> getTotalMealCount() async {
+    final db = await database;
+    final result = await db.rawQuery('SELECT COUNT(*) as count FROM meals');
+    return (result.first['count'] as int?) ?? 0;
+  }
+
   /// Load every meal in the database ordered newest first.
   Future<List<Meal>> getAllMeals() async {
     final db = await database;

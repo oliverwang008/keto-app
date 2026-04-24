@@ -87,7 +87,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _NutritionTargetsCard(
                     targets: _profile!.targets,
                     explanation: _profile!.aiExplanation,
-                    sourceUrl: _profile!.sourceUrl,
+                    sourceUrls: _profile!.sourceUrls.isNotEmpty
+                        ? _profile!.sourceUrls
+                        : const ['https://pubmed.ncbi.nlm.nih.gov/2305711/'],
                     onSave: (targets) async {
                       final updated = _profile!.copyWith(targets: targets);
                       await UserProfileService().saveProfile(updated);
@@ -163,7 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 12),
                 _InfoTile(
                   icon: Icons.eco,
-                  title: 'KetoDiary',
+                  title: 'BiteWise',
                   subtitle: 'Version 1.0.0',
                 ),
                 _InfoTile(
@@ -187,6 +189,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
 // ─────────────────────────────────────────────────────────────────────────────
 // Profile card
 // ─────────────────────────────────────────────────────────────────────────────
+
+String _formatHeight(UserProfile profile) {
+  if (profile.unitSystem == 'imperial') {
+    final totalInches = profile.heightCm / 2.54;
+    final ft  = totalInches ~/ 12;
+    final ins = (totalInches % 12).round();
+    return "$ft' $ins\"";
+  }
+  return '${profile.heightCm.round()} cm';
+}
+
+String _formatWeight(UserProfile profile) {
+  if (profile.unitSystem == 'imperial') {
+    return '${(profile.weightKg * 2.205).round()} lbs';
+  }
+  return '${profile.weightKg.round()} kg';
+}
 
 class _ProfileCard extends StatelessWidget {
   final UserProfile profile;
@@ -237,7 +256,7 @@ class _ProfileCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${profile.age} yrs · ${profile.gender}',
+                      '${profile.age} yrs',
                       style: const TextStyle(
                           color: Color(0xFF888888), fontSize: 13),
                     ),
@@ -250,7 +269,7 @@ class _ProfileCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        profile.ketoPurpose,
+                        profile.dietChoiceLabel,
                         style: const TextStyle(
                           color: Color(0xFF4CAF50),
                           fontSize: 11,
@@ -269,10 +288,8 @@ class _ProfileCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _ProfileStat('Height',
-                  '${profile.heightCm.round()} cm'),
-              _ProfileStat('Weight',
-                  '${profile.weightKg.round()} kg'),
+              _ProfileStat('Height', _formatHeight(profile)),
+              _ProfileStat('Weight', _formatWeight(profile)),
               _ProfileStat('BMI', bmi.toStringAsFixed(1)),
             ],
           ),
@@ -284,7 +301,7 @@ class _ProfileCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  profile.activityLevel,
+                  profile.activityLabel,
                   style: const TextStyle(
                       color: Color(0xFF666666), fontSize: 12),
                 ),
@@ -331,13 +348,13 @@ class _ProfileStat extends StatelessWidget {
 class _NutritionTargetsCard extends StatefulWidget {
   final NutritionTargets targets;
   final String explanation;
-  final String sourceUrl;
+  final List<String> sourceUrls;
   final Future<void> Function(NutritionTargets) onSave;
 
   const _NutritionTargetsCard({
     required this.targets,
     required this.explanation,
-    required this.sourceUrl,
+    required this.sourceUrls,
     required this.onSave,
   });
 
@@ -436,40 +453,69 @@ class _NutritionTargetsCardState extends State<_NutritionTargetsCard> {
             const SizedBox(height: 8),
           ],
 
-          // Source citation link
-          if (widget.sourceUrl.isNotEmpty && !_editing) ...[
-            GestureDetector(
-              onTap: () => launchUrl(
-                Uri.parse(widget.sourceUrl),
-                mode: LaunchMode.externalApplication,
+          // Source citation links
+          if (widget.sourceUrls.isNotEmpty && !_editing) ...[
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F5F5),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFEEEEEE)),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.open_in_new,
-                      size: 12, color: Color(0xFF4CAF50)),
-                  const SizedBox(width: 5),
-                  const Text(
-                    'View source',
-                    style: TextStyle(
-                      color: Color(0xFF4CAF50),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      decoration: TextDecoration.underline,
-                      decorationColor: Color(0xFF4CAF50),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      '(${widget.sourceUrl})',
-                      style: const TextStyle(
-                        color: Color(0xFFAAAAAA),
-                        fontSize: 10,
+                  const Row(
+                    children: [
+                      Icon(Icons.menu_book_outlined,
+                          size: 13, color: Color(0xFF888888)),
+                      SizedBox(width: 5),
+                      Text(
+                        'SOURCES',
+                        style: TextStyle(
+                          color: Color(0xFF888888),
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.8,
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    ],
                   ),
+                  const SizedBox(height: 6),
+                  ...widget.sourceUrls.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final url = entry.value;
+                    return Padding(
+                      padding: EdgeInsets.only(
+                          top: idx == 0 ? 0 : 6),
+                      child: GestureDetector(
+                        onTap: () => launchUrl(
+                          Uri.parse(url),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.open_in_new,
+                                size: 11, color: Color(0xFF4CAF50)),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                url,
+                                style: const TextStyle(
+                                  color: Color(0xFF4CAF50),
+                                  fontSize: 11,
+                                  decoration: TextDecoration.underline,
+                                  decorationColor: Color(0xFF4CAF50),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
                 ],
               ),
             ),

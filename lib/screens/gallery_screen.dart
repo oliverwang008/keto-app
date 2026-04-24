@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../providers/meal_provider.dart';
+import '../services/database_service.dart';
+import '../services/subscription_service.dart';
 import '../widgets/meal_grid_item.dart';
 import 'meal_detail_screen.dart';
 import 'add_meal_screen.dart';
+import 'purchase_screen.dart';
 
 class GalleryScreen extends StatelessWidget {
   const GalleryScreen({super.key});
@@ -34,13 +37,7 @@ class GalleryScreen extends StatelessWidget {
             // Last cell is always the "+" add button
             if (index == provider.meals.length) {
               return _AddCell(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => AddMealScreen(
-                            selectedDate: provider.selectedDate,
-                          )),
-                ),
+                onTap: () => _onAddTapped(context, provider.selectedDate),
               );
             }
 
@@ -61,6 +58,28 @@ class GalleryScreen extends StatelessWidget {
           },
         );
       },
+    );
+  }
+
+  Future<void> _onAddTapped(BuildContext context, DateTime selectedDate) async {
+    final totalMeals = await DatabaseService().getTotalMealCount();
+    final pro = await SubscriptionService().isPro();
+    if (!context.mounted) return;
+    // First meal is always free; from the 2nd onwards require a subscription.
+    if (totalMeals >= 1 && !pro) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PurchaseScreen()),
+      );
+      // After returning from paywall, check again; only open AddMeal if now pro.
+      final nowPro = await SubscriptionService().isPro();
+      if (!context.mounted || !nowPro) return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+          builder: (_) => AddMealScreen(selectedDate: selectedDate)),
     );
   }
 

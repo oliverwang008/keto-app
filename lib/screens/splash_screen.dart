@@ -240,7 +240,7 @@ class _SplashScreenState extends State<SplashScreen>
                                 child: Column(
                                   children: [
                                     const Text(
-                                      'KetoDiary',
+                                      'BiteWise',
                                       style: TextStyle(
                                         color: Colors.white,
                                         fontSize: 36,
@@ -250,7 +250,7 @@ class _SplashScreenState extends State<SplashScreen>
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      'Your AI-powered keto companion',
+                                      'Your AI-powered nutrition companion',
                                       style: TextStyle(
                                         color: Colors.white.withOpacity(0.85),
                                         fontSize: 15,

@@ -85,7 +85,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
               fontSize: 17),
         ),
         content: const Text(
-          'You must accept the Terms & Conditions to use KetoDiary. '
+          'You must accept the Terms & Conditions to use BiteWise. '
           'If you do not agree, please close the app.\n\n'
           'Your data is stored locally on your device and is only '
           'shared with our AI backend to analyse your meals and '
@@ -153,6 +153,35 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
       body: Column(
         children: [
           _Header(),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeInOut,
+            child: _scrolledToBottom
+                ? const SizedBox.shrink()
+                : Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 10),
+                    color: const Color(0xFFFFF8E1),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.arrow_downward_rounded,
+                            size: 16, color: Color(0xFF8D6E00)),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Scroll to the bottom to unlock the Accept button.',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF8D6E00),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
           Expanded(
             child: NotificationListener<ScrollNotification>(
               child: SingleChildScrollView(
@@ -212,7 +241,7 @@ class _Header extends StatelessWidget {
                 Icon(Icons.eco_outlined, color: Colors.white, size: 16),
                 SizedBox(width: 6),
                 Text(
-                  'KetoDiary',
+                  'BiteWise',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -295,7 +324,7 @@ class _PolicyBody extends StatelessWidget {
         _Section(
           title: '1. Acceptance of Terms',
           body:
-              'By downloading, installing, or using KetoDiary ("the App"), '
+              'By downloading, installing, or using BiteWise ("the App"), '
               'you agree to be bound by these Terms & Conditions and our '
               'Privacy Policy (Part B). If you do not agree to all of these '
               'terms, do not use the App.',
@@ -370,7 +399,7 @@ class _PolicyBody extends StatelessWidget {
         _Section(
           title: '8. Who We Are',
           body:
-              'KetoDiary is developed and operated by OliTech AI Pty Ltd. This Privacy '
+              'BiteWise is developed and operated by OliTech AI Pty Ltd. This Privacy '
               'Policy describes how we handle your information when you use '
               'the App on your mobile device.',
         ),
@@ -379,7 +408,7 @@ class _PolicyBody extends StatelessWidget {
           body:
               'We collect only the minimum necessary to provide our services:\n\n'
               '• Personal profile data you voluntarily enter — your first name, '
-              'age, gender, height, weight, activity level, and keto goal. This '
+              'age, height, weight, activity level, and diet goal. This'
               'data is stored exclusively on your device and is sent to our AI '
               'backend solely to calculate your personalised nutrition targets. '
               'It is never retained on our servers after the response is '
@@ -490,7 +519,7 @@ class _PolicyBody extends StatelessWidget {
         _Section(
           title: '15. Children\'s Privacy',
           body:
-              'KetoDiary is not directed to children under the age of 13. '
+              'BiteWise is not directed to children under the age of 13. '
               'We do not knowingly collect personal information from children. '
               'If you believe a child has provided us with information, please '
               'contact us and we will promptly address the issue.',
@@ -513,7 +542,7 @@ class _PolicyBody extends StatelessWidget {
           body:
               'If you have any questions, concerns, or requests regarding these '
               'Terms or the data we process, please contact us:\n\n'
-              'OliTech AI Pty Ltd — KetoDiary Support\n'
+              'OliTech AI Pty Ltd — BiteWise Support\n'
               'Email: support@olitech.org\n\n'
               'We aim to respond to all enquiries within 5 business days.',
         ),

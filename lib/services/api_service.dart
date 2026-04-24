@@ -44,33 +44,21 @@ class ApiService {
 
   // ── Calculate personalised nutrition targets ─────────────────────────────
 
-  /// Sends the user profile to the Cloud Run function and returns AI-calculated
-  /// daily keto nutrition targets.
-  Future<Map<String, dynamic>> calculateNutrition({
-    required String name,
-    required int age,
-    required String gender,
-    required double heightCm,
-    required double weightKg,
-    required String activityLevel,
-    required String ketoPurpose,
-  }) async {
+  static const _nutritionPlanUrl =
+      'https://nutritionplan-u2simderaq-uc.a.run.app';
+
+  /// Sends questionnaire answers to the nutrition Cloud Function and returns
+  /// an AI-generated personalised nutrition plan.
+  Future<Map<String, dynamic>> calculateNutrition(
+      Map<String, dynamic> payload) async {
     await _checkRateLimit();
     final response = await http
         .post(
-          Uri.parse('$_baseUrl/calculate-nutrition'),
+          Uri.parse(_nutritionPlanUrl),
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'name': name,
-            'age': age,
-            'gender': gender,
-            'height_cm': heightCm,
-            'weight_kg': weightKg,
-            'activity_level': activityLevel,
-            'keto_purpose': ketoPurpose,
-          }),
+          body: jsonEncode(payload),
         )
-        .timeout(const Duration(seconds: 45));
+        .timeout(const Duration(seconds: 90));
 
     if (response.statusCode != 200) {
       throw Exception(

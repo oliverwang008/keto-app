@@ -92,7 +92,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
                   const Spacer(),
                   if (_imageAbsPath != null)
                     GestureDetector(
-                      onTap: _isDescribing ? null : _describePhoto,
+                      onTap: () { if (!_isDescribing) _describePhoto(); },
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
@@ -240,6 +240,14 @@ class _AddMealScreenState extends State<AddMealScreen> {
           _descriptionController.clear();
         });
         await _describePhoto();
+        // Request App Store review after the user takes their very first photo
+        final totalMeals = await DatabaseService().getTotalMealCount();
+        if (totalMeals == 0) {
+          final inAppReview = InAppReview.instance;
+          if (await inAppReview.isAvailable()) {
+            await inAppReview.requestReview();
+          }
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -427,15 +435,6 @@ class _AddMealScreenState extends State<AddMealScreen> {
       final provider = context.read<MealProvider>();
       await provider.addMeal(meal);
 
-      // Request App Store review after the user's very first meal
-      final totalMeals = await DatabaseService().getTotalMealCount();
-      if (totalMeals == 1) {
-        final inAppReview = InAppReview.instance;
-        if (await inAppReview.isAvailable()) {
-          await inAppReview.requestReview();
-        }
-      }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -497,11 +496,13 @@ class _ImagePickerArea extends StatelessWidget {
       aspectRatio: 1,
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: imagePath == null
+              ? const Color(0xFFE8F5E9)
+              : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: imagePath == null
-                ? const Color(0xFF4CAF50).withOpacity(0.35)
+                ? const Color(0xFF81C784).withOpacity(0.5)
                 : const Color(0xFFE0E0E0),
             width: 1.5,
           ),
@@ -568,7 +569,7 @@ class _ImagePickerArea extends StatelessWidget {
                 children: [
                   const Icon(
                     Icons.add_a_photo_outlined,
-                    color: Color(0xFF4CAF50),
+                    color: Color(0xFF81C784),
                     size: 48,
                   ),
                   const SizedBox(height: 16),

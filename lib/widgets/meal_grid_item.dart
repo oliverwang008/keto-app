@@ -3,13 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/meal.dart';
 
-/// Greyscale matrix — desaturates any full-colour image to grey/white tones.
-const _kGreyscaleMatrix = <double>[
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0,      0,      0,      1, 0,
-];
 
 class MealGridItem extends StatelessWidget {
   final Meal meal;
@@ -114,12 +107,9 @@ class MealGridItem extends StatelessWidget {
 class _NoPhotoPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix(_kGreyscaleMatrix),
-      child: Image.asset(
-        'assets/keto-logo.png',
-        fit: BoxFit.cover,
-      ),
+    return Image.asset(
+      'assets/meal-placeholder.png',
+      fit: BoxFit.cover,
     );
   }
 }

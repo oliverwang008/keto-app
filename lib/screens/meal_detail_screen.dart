@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -5,22 +6,15 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../models/meal.dart';
 import '../providers/meal_provider.dart';
+import '../services/api_service.dart';
+import '../services/image_service.dart';
+import '../services/user_profile_service.dart';
 import '../widgets/nutrition_card.dart';
-
-const _kGreyscaleMatrix = <double>[
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0.2126, 0.7152, 0.0722, 0, 0,
-  0,      0,      0,      1, 0,
-];
 
 class _MealImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return ColorFiltered(
-      colorFilter: const ColorFilter.matrix(_kGreyscaleMatrix),
-      child: Image.asset('assets/keto-logo.png', fit: BoxFit.cover),
-    );
+    return Image.asset('assets/meal-placeholder.png', fit: BoxFit.cover);
   }
 }
 
@@ -216,7 +210,117 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
         TextEditingController(text: meal.description);
     DateTime editTime = meal.mealTime;
     bool isSaving = false;
+    bool isDescribing = false;
     bool wasSaved = false;
+
+    Future<void> describeForEdit(StateSetter setSheetState, BuildContext ctx) async {
+      if (meal.imagePath == null) return;
+      setSheetState(() => isDescribing = true);
+      try {
+        final absPath = await ImageService().absolutePath(meal.imagePath!);
+        final profile = await UserProfileService().loadProfile();
+        final unitSystem = profile?.unitSystem ?? 'metric';
+        final description = await ApiService().describeImage(absPath, unitSystem: unitSystem);
+        if (ctx.mounted) {
+          descController.text = description;
+        }
+      } on RateLimitException {
+        if (ctx.mounted) {
+          showDialog<void>(
+            context: ctx,
+            builder: (dCtx) => AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('Too Many Requests',
+                  style: TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.bold, fontSize: 17)),
+              content: const Text(
+                'You\'ve reached the limit of 200 AI requests in 24 hours. Please try again later.',
+                style: TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.4),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(dCtx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('OK'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+      } on TimeoutException catch (_) {
+        if (ctx.mounted) {
+          showDialog<void>(
+            context: ctx,
+            builder: (dCtx) => AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('Service Temporarily Unavailable',
+                  style: TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.bold, fontSize: 17)),
+              content: const Text(
+                'AI description is temporarily unavailable. Please try again later or write the description manually.',
+                style: TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.4),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(dCtx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('OK'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+      } catch (_) {
+        if (ctx.mounted) {
+          showDialog<void>(
+            context: ctx,
+            builder: (dCtx) => AlertDialog(
+              backgroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              title: const Text('Service Temporarily Unavailable',
+                  style: TextStyle(color: Color(0xFF1A1A1A), fontWeight: FontWeight.bold, fontSize: 17)),
+              content: const Text(
+                'AI description is temporarily unavailable. Please try again later or write the description manually.',
+                style: TextStyle(color: Color(0xFF666666), fontSize: 14, height: 1.4),
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              actions: [
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.pop(dCtx),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF4CAF50),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                    child: const Text('OK'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+      } finally {
+        if (ctx.mounted) setSheetState(() => isDescribing = false);
+      }
+    }
 
     await showModalBottomSheet(
       context: context,
@@ -377,13 +481,54 @@ class _MealDetailScreenState extends State<MealDetailScreen> {
                   const SizedBox(height: 16),
 
                   // Description
-                  const Text(
-                    'Description',
-                    style: TextStyle(
-                      color: Color(0xFF555555),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  Row(
+                    children: [
+                      const Text(
+                        'Description',
+                        style: TextStyle(
+                          color: Color(0xFF555555),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const Spacer(),
+                      if (meal.imagePath != null)
+                        GestureDetector(
+                          onTap: () { if (!isDescribing && !isSaving) describeForEdit(setSheetState, ctx); },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF4CAF50).withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                isDescribing
+                                    ? const SizedBox(
+                                        width: 12,
+                                        height: 12,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 1.5,
+                                          color: Color(0xFF4CAF50),
+                                        ),
+                                      )
+                                    : const Icon(Icons.auto_awesome,
+                                        color: Color(0xFF4CAF50), size: 13),
+                                const SizedBox(width: 5),
+                                Text(
+                                  isDescribing ? 'Analysing…' : 'AI Describe',
+                                  style: const TextStyle(
+                                    color: Color(0xFF4CAF50),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   TextField(
