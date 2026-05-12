@@ -18,6 +18,8 @@ const String kQuarterlyProductId = 'com.olitech.ketoapp.pro_quarterly';
 const String kAnnualFallbackPrice = r'$59.99';
 const String kQuarterlyFallbackPrice = r'$29.99';
 
+const Set<String> kValidCouponCodes = {'BITE4FREE'};
+
 class PurchaseScreen extends StatefulWidget {
   final bool isDismissible;
   const PurchaseScreen({super.key, this.isDismissible = true});
@@ -30,6 +32,9 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   bool _annualSelected = true;
   bool _busy = false;
   bool _storeAvailable = false;
+  bool _showCoupon = false;
+  final _couponController = TextEditingController();
+  String? _couponError;
 
   List<ProductDetails> _products = [];
   late StreamSubscription<List<PurchaseDetails>> _purchaseSub;
@@ -55,6 +60,7 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
   @override
   void dispose() {
     _purchaseSub.cancel();
+    _couponController.dispose();
     super.dispose();
   }
 
@@ -111,6 +117,17 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
       purchaseParam: PurchaseParam(productDetails: product),
     );
     // _busy is reset inside _onPurchaseUpdate on error/success.
+  }
+
+  Future<void> _onApplyCoupon() async {
+    final code = _couponController.text.trim().toUpperCase();
+    if (kValidCouponCodes.contains(code)) {
+      setState(() => _busy = true);
+      await SubscriptionService().markPro();
+      if (mounted) Navigator.of(context).pop(true);
+    } else {
+      setState(() => _couponError = 'Invalid coupon code');
+    }
   }
 
   Future<void> _onRestore() async {
@@ -220,7 +237,89 @@ class _PurchaseScreenState extends State<PurchaseScreen> {
               onTap: () => setState(() => _annualSelected = false),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+
+            // ── Coupon code ───────────────────────────────────────────────────
+            if (!_showCoupon)
+              GestureDetector(
+                onTap: () => setState(() {
+                  _showCoupon = true;
+                  _couponError = null;
+                }),
+                child: const Text(
+                  'Have a coupon code?',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white54,
+                    fontSize: 13,
+                    decoration: TextDecoration.underline,
+                    decorationColor: Colors.white38,
+                  ),
+                ),
+              )
+            else
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _couponController,
+                          textCapitalization: TextCapitalization.characters,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 14),
+                          decoration: InputDecoration(
+                            hintText: 'Enter coupon code',
+                            hintStyle:
+                                TextStyle(color: Colors.white.withValues(alpha: 0.35)),
+                            errorText: _couponError,
+                            errorStyle:
+                                const TextStyle(color: Color(0xFFFF6B6B)),
+                            filled: true,
+                            fillColor: Colors.white.withValues(alpha: 0.08),
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide: const BorderSide(
+                                  color: Color(0xFFF5A623), width: 1.5),
+                            ),
+                          ),
+                          onChanged: (_) {
+                            if (_couponError != null) {
+                              setState(() => _couponError = null);
+                            }
+                          },
+                          onSubmitted: (_) => _onApplyCoupon(),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        onPressed: _busy ? null : _onApplyCoupon,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _amber,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 13),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10)),
+                          elevation: 0,
+                        ),
+                        child: const Text('Apply',
+                            style: TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+
+            const SizedBox(height: 16),
 
             // ── Rate limit note ───────────────────────────────────────────────
             Text(
