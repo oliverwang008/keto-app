@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../models/user_profile.dart';
 import '../services/api_service.dart';
+import '../services/marketing_service.dart';
 import '../services/user_profile_service.dart';
 import '../providers/meal_provider.dart';
 import 'home_screen.dart';
@@ -311,6 +312,9 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   String _mealFrequency = '';
   String _unitSystem = 'metric';
 
+  // Email capture (step 11)
+  final _emailCtrl = TextEditingController();
+
   // Steps 10–11
   bool _calculating = false;
   String _calcError = '';
@@ -387,6 +391,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _emailCtrl.dispose();
     _calCtrl.dispose();
     _protCtrl.dispose();
     _carbCtrl.dispose();
@@ -453,6 +458,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
   }
 
   void _back() {
+    if (_step == 11) return; // profile already saved — no going back
     if (_step == 0) { Navigator.pop(context); return; }
     if (_step == 9 || _step == 10) {
       setState(() {
@@ -689,16 +695,20 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
     if (widget.isEditing) {
       Navigator.pop(context);
     } else {
-      Navigator.of(context).pushAndRemoveUntil(
-        PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const HomeScreen(),
-          transitionsBuilder: (_, anim, __, child) =>
-              FadeTransition(opacity: anim, child: child),
-          transitionDuration: const Duration(milliseconds: 500),
-        ),
-        (_) => false,
-      );
+      setState(() { _forward = true; _step = 11; });
     }
+  }
+
+  void _finishSetup() {
+    Navigator.of(context).pushAndRemoveUntil(
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => const HomeScreen(),
+        transitionsBuilder: (_, anim, __, child) =>
+            FadeTransition(opacity: anim, child: child),
+        transitionDuration: const Duration(milliseconds: 500),
+      ),
+      (_) => false,
+    );
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -712,7 +722,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
         foregroundColor: const Color(0xFF1A1A1A),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: _step != 10
+        leading: _step != 10 && _step != 11
             ? IconButton(
                 icon: const Icon(Icons.arrow_back_ios_new_rounded,
                     color: Color(0xFF4CAF50)),
@@ -895,6 +905,18 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
           fatCtrl: _fatCtrl,
           fibCtrl: _fibCtrl,
           onSave: _save,
+        );
+      case 11:
+        return _StepEmail(
+          key: const ValueKey(11),
+          emailCtrl: _emailCtrl,
+          onSkip: _finishSetup,
+          onContinue: (email) {
+            if (email.isNotEmpty) {
+              MarketingService().saveEmail(email);
+            }
+            _finishSetup();
+          },
         );
       default:
         return const SizedBox.shrink();
@@ -1859,6 +1881,203 @@ class _UnitChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Step 11 – Optional Email Capture
+// ═════════════════════════════════════════════════════════════════════════════
+
+class _StepEmail extends StatelessWidget {
+  final TextEditingController emailCtrl;
+  final VoidCallback onSkip;
+  final ValueChanged<String> onContinue;
+
+  const _StepEmail({
+    super.key,
+    required this.emailCtrl,
+    required this.onSkip,
+    required this.onContinue,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4CAF50).withOpacity(0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.mail_outline_rounded,
+                    color: Color(0xFF4CAF50), size: 24),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'One last thing!',
+                      style: TextStyle(
+                        color: Color(0xFF1A1A1A),
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        height: 1.2,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      'Want to stay in the loop? We share tips, recipes, and updates to help you thrive — no spam, ever.',
+                      style: TextStyle(
+                        color: Color(0xFF888888),
+                        fontSize: 13,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF4CAF50).withOpacity(0.07),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFF4CAF50).withOpacity(0.2),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "Here's what you'll get:",
+                        style: TextStyle(
+                          color: Color(0xFF2E7D32),
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      ...[
+                        (
+                          Icons.tips_and_updates_outlined,
+                          'Personalised diet tips tailored to your plan',
+                        ),
+                        (
+                          Icons.restaurant_outlined,
+                          'Healthy recipes that match your goals',
+                        ),
+                        (
+                          Icons.stars_outlined,
+                          'Exclusive app updates and early features',
+                        ),
+                      ].map(
+                        (item) => Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(item.$1,
+                                  size: 16, color: const Color(0xFF4CAF50)),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  item.$2,
+                                  style: const TextStyle(
+                                    color: Color(0xFF555555),
+                                    fontSize: 13,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                const _Label('Your Email Address'),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: emailCtrl,
+                  keyboardType: TextInputType.emailAddress,
+                  autocorrect: false,
+                  style: const TextStyle(color: Color(0xFF1A1A1A)),
+                  decoration: _inputDeco('your@email.com').copyWith(
+                    prefixIcon: const Icon(Icons.mail_outline_rounded,
+                        color: Color(0xFFAAAAAA), size: 20),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'We respect your privacy and will never share your email.',
+                  style: TextStyle(color: Color(0xFFBBBBBB), fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, 8, 20, bottom + 24),
+          child: Column(
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => onContinue(emailCtrl.text.trim()),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF4CAF50),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                    elevation: 0,
+                  ),
+                  child: const Text(
+                    'Yes, keep me updated!',
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              TextButton(
+                onPressed: onSkip,
+                child: const Text(
+                  'Skip for now',
+                  style: TextStyle(
+                    color: Color(0xFFAAAAAA),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

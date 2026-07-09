@@ -18,7 +18,6 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
   // First-launch gate state
   bool _agreed = false;
   bool _saving = false;
-  bool _scrolledToBottom = false;
 
   // Read-only view state
   DateTime? _acceptedAt;
@@ -28,11 +27,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.isFirstLaunch) {
-      _scrollCtrl.addListener(_onScroll);
-    } else {
-      _loadAcceptedAt();
-    }
+    if (!widget.isFirstLaunch) _loadAcceptedAt();
   }
 
   Future<void> _loadAcceptedAt() async {
@@ -42,18 +37,8 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
   @override
   void dispose() {
-    _scrollCtrl
-      ..removeListener(_onScroll)
-      ..dispose();
+    _scrollCtrl.dispose();
     super.dispose();
-  }
-
-  void _onScroll() {
-    if (_scrolledToBottom) return;
-    final pos = _scrollCtrl.position;
-    if (pos.pixels >= pos.maxScrollExtent - 120) {
-      setState(() => _scrolledToBottom = true);
-    }
   }
 
   Future<void> _accept() async {
@@ -146,55 +131,20 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
     }
 
     // ── First-launch gate ─────────────────────────────────────────────────
-    final canAccept = _agreed && _scrolledToBottom;
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: Column(
         children: [
           _Header(),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            child: _scrolledToBottom
-                ? const SizedBox.shrink()
-                : Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 10),
-                    color: const Color(0xFFFFF8E1),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.arrow_downward_rounded,
-                            size: 16, color: Color(0xFF8D6E00)),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'Scroll to the bottom to unlock the Accept button.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Color(0xFF8D6E00),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
           Expanded(
-            child: NotificationListener<ScrollNotification>(
-              child: SingleChildScrollView(
-                controller: _scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                child: const _PolicyBody(),
-              ),
+            child: SingleChildScrollView(
+              controller: _scrollCtrl,
+              padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+              child: const _PolicyBody(),
             ),
           ),
           _AcceptFooter(
             agreed: _agreed,
-            canAccept: canAccept,
-            scrolledToBottom: _scrolledToBottom,
             saving: _saving,
             onToggle: (v) => setState(() => _agreed = v ?? false),
             onAccept: _accept,
@@ -216,7 +166,7 @@ class _Header extends StatelessWidget {
     final top = MediaQuery.of(context).padding.top;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(24, top + 20, 24, 28),
+      padding: EdgeInsets.fromLTRB(24, top + 18, 24, 22),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -571,7 +521,8 @@ class _DataSummaryBox extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF1F8F1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.3)),
+        border:
+            Border.all(color: const Color(0xFF4CAF50).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -675,9 +626,10 @@ class _PartHeader extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: const Color(0xFF4CAF50).withOpacity(0.10),
+          color: const Color(0xFF4CAF50).withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: const Color(0xFF4CAF50).withOpacity(0.2)),
+          border: Border.all(
+              color: const Color(0xFF4CAF50).withValues(alpha: 0.2)),
         ),
         child: Text(
           label,
@@ -742,8 +694,6 @@ class _Section extends StatelessWidget {
 
 class _AcceptFooter extends StatelessWidget {
   final bool agreed;
-  final bool canAccept;
-  final bool scrolledToBottom;
   final bool saving;
   final ValueChanged<bool?> onToggle;
   final VoidCallback onAccept;
@@ -751,8 +701,6 @@ class _AcceptFooter extends StatelessWidget {
 
   const _AcceptFooter({
     required this.agreed,
-    required this.canAccept,
-    required this.scrolledToBottom,
     required this.saving,
     required this.onToggle,
     required this.onAccept,
@@ -762,8 +710,9 @@ class _AcceptFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).padding.bottom;
+    const green = Color(0xFF4CAF50);
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 16),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, bottom + 14),
       decoration: BoxDecoration(
         color: Colors.white,
         border: const Border(
@@ -772,83 +721,83 @@ class _AcceptFooter extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
+            blurRadius: 16,
+            offset: const Offset(0, -6),
           ),
         ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Scroll hint
-          if (!scrolledToBottom)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.keyboard_arrow_down,
-                      color: Colors.grey[400], size: 16),
-                  const SizedBox(width: 4),
-                  Text(
-                    'Scroll to read the full terms',
-                    style: TextStyle(color: Colors.grey[400], fontSize: 12),
-                  ),
-                ],
+          // Agreement card — one cohesive, tappable target.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onToggle(!agreed),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOut,
+              padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+              decoration: BoxDecoration(
+                color: agreed ? const Color(0xFFF1F8F1) : const Color(0xFFFAFAFA),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: agreed
+                      ? green.withValues(alpha: 0.55)
+                      : const Color(0xFFE7E7E7),
+                  width: 1.5,
+                ),
               ),
-            ),
-
-          // Checkbox row
-          InkWell(
-            borderRadius: BorderRadius.circular(10),
-            onTap: scrolledToBottom ? () => onToggle(!agreed) : null,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Checkbox(
-                    value: agreed,
-                    onChanged: scrolledToBottom ? onToggle : null,
-                    activeColor: const Color(0xFF4CAF50),
-                    side: BorderSide(
-                      color: scrolledToBottom
-                          ? const Color(0xFF4CAF50)
-                          : const Color(0xFFCCCCCC),
-                      width: 1.5,
+                  // Custom animated circular check.
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: agreed ? green : Colors.transparent,
+                      border: Border.all(
+                        color: agreed ? green : const Color(0xFFBDBDBD),
+                        width: 2,
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4)),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
+                    child: agreed
+                        ? const Icon(Icons.check_rounded,
+                            size: 16, color: Colors.white)
+                        : null,
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
+                  const SizedBox(width: 12),
+                  const Expanded(
                     child: Padding(
-                      padding: const EdgeInsets.only(top: 2),
+                      padding: EdgeInsets.only(top: 1),
                       child: Text.rich(
                         TextSpan(
                           style: TextStyle(
                             fontSize: 13,
-                            color: scrolledToBottom
-                                ? const Color(0xFF333333)
-                                : const Color(0xFFAAAAAA),
+                            color: Color(0xFF333333),
                             height: 1.45,
                           ),
-                          children: const [
-                            TextSpan(
-                                text: 'I have read and agree to the '),
+                          children: [
+                            TextSpan(text: 'I have read and agree to the '),
                             TextSpan(
                               text: 'Terms & Conditions',
                               style: TextStyle(
-                                color: Color(0xFF4CAF50),
-                                fontWeight: FontWeight.w600,
-                                decoration: TextDecoration.underline,
-                                decorationColor: Color(0xFF4CAF50),
+                                color: green,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                            TextSpan(text: ' and '),
                             TextSpan(
-                                text: ' and Privacy Policy included above.'),
+                              text: 'Privacy Policy',
+                              style: TextStyle(
+                                color: green,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            TextSpan(text: ' above.'),
                           ],
                         ),
                       ),
@@ -859,21 +808,44 @@ class _AcceptFooter extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Accept button
-          SizedBox(
+          // Accept button — gradient + green glow once agreed.
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.easeOut,
             width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: agreed
+                  ? const LinearGradient(
+                      colors: [Color(0xFF2E7D32), Color(0xFF43A047)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    )
+                  : null,
+              color: agreed ? null : const Color(0xFFEDEDED),
+              boxShadow: agreed
+                  ? [
+                      BoxShadow(
+                        color: green.withValues(alpha: 0.35),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ]
+                  : null,
+            ),
             child: ElevatedButton(
-              onPressed: canAccept ? onAccept : null,
+              onPressed: agreed && !saving ? onAccept : null,
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4CAF50),
-                disabledBackgroundColor: const Color(0xFFDDDDDD),
+                backgroundColor: Colors.transparent,
+                disabledBackgroundColor: Colors.transparent,
                 foregroundColor: Colors.white,
                 disabledForegroundColor: const Color(0xFFAAAAAA),
-                padding: const EdgeInsets.symmetric(vertical: 15),
+                shadowColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(13)),
+                    borderRadius: BorderRadius.circular(14)),
                 elevation: 0,
               ),
               child: saving
@@ -883,27 +855,44 @@ class _AcceptFooter extends StatelessWidget {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: Colors.white),
                     )
-                  : const Text(
-                      'Accept & Continue',
-                      style: TextStyle(
-                          fontWeight: FontWeight.bold, fontSize: 15),
+                  : Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Accept & Continue',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15.5,
+                            color: agreed
+                                ? Colors.white
+                                : const Color(0xFFAAAAAA),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 18,
+                          color: agreed
+                              ? Colors.white
+                              : const Color(0xFFAAAAAA),
+                        ),
+                      ],
                     ),
             ),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
 
-          // Decline link
-          GestureDetector(
-            onTap: onDecline,
+          // Decline — quiet, secondary.
+          TextButton(
+            onPressed: onDecline,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFF9E9E9E),
+              minimumSize: const Size(0, 40),
+            ),
             child: const Text(
               'Decline',
-              style: TextStyle(
-                color: Color(0xFFAAAAAA),
-                fontSize: 13,
-                decoration: TextDecoration.underline,
-                decorationColor: Color(0xFFAAAAAA),
-              ),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
             ),
           ),
         ],
